@@ -42,6 +42,32 @@ current when the answer would have landed.
 **Half the value is gone by 250 ms**, against a signal horizon of 1000 ms.
 By four seconds there is nothing left to deliver.
 
+### On one day. The other committed day disagrees.
+
+*Added 2026-09-16.* That table is 2024-01-09. `scripts/reproduce.sh` computes the
+same curve with the same settings (2 bps, 1000 ms horizon, 300,000 trades) on
+2024-01-15, and commits it to `results/context/decay_2024-01-15.json`. The two
+were never read side by side:
+
+| delay | 2024-01-09 | kept | 2024-01-15 | kept |
+|---|---|---|---|---|
+| 0 ms | +0.0759 | 100% | +0.1302 | 100% |
+| 100 ms | +0.0409 | 54% | +0.0769 | 59% |
+| **250 ms** | **+0.0195** | **26%** | **+0.0774** | **59%** |
+| 500 ms | +0.0140 | 18% | +0.0641 | 49% |
+| 1000 ms | +0.0086 | 11% | +0.0287 | 22% |
+| 4000 ms | +0.0009 | 1% | +0.0140 | 11% |
+
+On 2024-01-15 more than half the value is still there at 250 ms, and the
+half-life is nearer 500 ms. The curve is also not monotone on that day: 250 ms
+scores slightly above 100 ms, and 4000 ms above 2000 ms. So the claim this
+section supports is that value decays within the signal's horizon, on both days.
+**How fast is not established**, and "half by 250 ms" is one day's number. This
+is the same generalisation from one day that `docs/SUBSET.md` records nearly
+shipping, and it is resolved the same way: over all 28 days, a day as one
+observation. That run needs no model and has not been done; see
+`docs/ROADMAP.md`, "After P5".
+
 This is P0's finding with a number on it. P0 established that a threshold
 crossing is a moment and that a stale decision misses it; this says how fast.
 
@@ -128,13 +154,19 @@ because of what they said, and all four runs are tabulated here rather than the
 one that reads best. That is the discipline `docs/SELECTION.md` built machinery
 for one item earlier.
 
-### The fixed cost already exceeds the half-life
+### The fixed cost already exceeds the half-life — on 2024-01-09
 
 The sharpest number here is not in the sweep. At the smallest context the model
 spends 30 ms on prefill and 383 ms on everything else — sampling, scheduling,
 the HTTP round trip. **That floor alone is more than the 250 ms it takes for
 half the signal's value to disappear**, before context has bought anything at
 all.
+
+*Qualified 2026-09-16:* on 2024-01-15 the half-life is nearer 500 ms (see Part A),
+and the same 383 ms floor would **not** exceed it. The paired result above does
+not depend on this: it scores every arm at its own measured latency on the day
+it was run. What does not carry over is the headline that the floor alone
+consumes half the signal.
 
 For an 8B model on this hardware, the context-length trade-off is not a curve
 with an interior optimum to find. The optimum is at the left edge, and even

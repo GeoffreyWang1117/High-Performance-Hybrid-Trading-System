@@ -3516,6 +3516,12 @@ re-checked on every `reproduce.sh --with-data` run.
 
 ### 27.5 "Half the value is gone by 250 ms" and the context sweep
 
+> **Qualified 2026-09-16.** The half-life is 2024-01-09's. The same curve with the
+> same settings, committed as `results/context/decay_2024-01-15.json`, keeps 59%
+> of the value at 250 ms (half-life nearer 500 ms). The provenance chain below is
+> intact; the generalisation from one day was not. `docs/ROADMAP.md` P6.
+
+
 ```
 README §"What a richer prompt costs"  +  docs/CONTEXT_COST.md
         v

@@ -48,6 +48,10 @@ from. Where a change found that something did not work, that is recorded too.
   measured note that `generate_figures.py` currently fails with `KeyError` on the
   repository's own `results/`.
 - `docs/ARCHITECTURE.md`: component map said 15 test modules; there are 20.
+- `docs/CONTEXT_COST.md`, `README.md`: "half the value is gone by 250 ms" came from
+  2024-01-09 alone. The same curve for 2024-01-15 was already committed and keeps
+  59% at 250 ms. Both days are now shown, and the claim that the model's fixed
+  latency alone exceeds the half-life is scoped to the day it holds on.
 - `python/data/fetch_binance.py`: claimed Binance keeps daily archives "only for
   roughly the last few months". The 2024 files were still served on 2026-09-16,
   with checksums matching the committed manifests.
@@ -96,10 +100,12 @@ text above the measurement.
   a sort by size, is the best method, and raising λ costs 28% of the effect. The
   first draft said the opposite, written from one day. `docs/SUBSET.md`,
   `results/subset/`.
-- **P4, context length** (`2adf1d4`). Half a decision's value is gone at 250 ms of
-  delay. llama3.1:8b on an RTX 3090 was not measurably better with 128× more
-  context, and was measurably worse once scored at delivery: −0.2970 at 512
-  trades. The 383 ms non-prefill floor alone exceeds the half-life.
+- **P4, context length** (`2adf1d4`). On 2024-01-09, half a decision's value is
+  gone at 250 ms of delay. llama3.1:8b on an RTX 3090 was not measurably better
+  with 128× more context, and was measurably worse once scored at delivery:
+  −0.2970 at 512 trades. *Qualified 2026-09-16:* the half-life is one day's
+  number; on 2024-01-15 it is nearer 500 ms, where the 383 ms model floor would
+  not exceed it.
   `docs/CONTEXT_COST.md`, `results/context/`.
 - **P3, fold boundary and trial counting** (`6c832e2`). An embargo of up to 6 h
   moves out-of-sample informedness by +0.0006. Trial counts are now derived from

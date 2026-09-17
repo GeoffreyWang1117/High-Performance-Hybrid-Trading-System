@@ -355,9 +355,13 @@ scoring it at a range of delivery delays isolates the price of arriving late:
 
 | delay | 0 ms | 100 ms | **250 ms** | 1000 ms | 4000 ms |
 |---|---|---|---|---|---|
-| informedness | +0.0759 | +0.0409 | **+0.0195** | +0.0086 | +0.0009 |
+| 2024-01-09 | +0.0759 | +0.0409 | **+0.0195** | +0.0086 | +0.0009 |
+| 2024-01-15 | +0.1302 | +0.0769 | **+0.0774** | +0.0287 | +0.0140 |
 
-**Half the value is gone by 250 ms**, against a 1000 ms horizon.
+On 2024-01-09, **half the value is gone by 250 ms**. On 2024-01-15, with the
+same settings, more than half is still there at 250 ms and the half-life is
+nearer 500 ms. Value decays inside the 1000 ms horizon on both days; how fast is
+one day's number until it is measured over all 28.
 
 Then what context costs. llama3.1:8b on an RTX 3090, 400 decision points, the
 same points in every arm, compared by resampling them jointly:
@@ -374,8 +378,9 @@ Across 128× more context no at-context difference is resolved in any of four
 runs; delivered, the 512-trade arm is resolved negative in all four.
 
 There is no interior optimum here to find. At the smallest context the model
-spends 30 ms on prefill and 383 ms on everything else, and that floor alone
-already exceeds the 250 ms half-life before context has bought anything. Full
+spends 30 ms on prefill and 383 ms on everything else, and on 2024-01-09 that
+floor alone exceeds the half-life before context has bought anything. On
+2024-01-15 it would not. Full
 account, including all four runs and the two guards that were both wrong on the
 first attempt, in [docs/CONTEXT_COST.md](docs/CONTEXT_COST.md).
 

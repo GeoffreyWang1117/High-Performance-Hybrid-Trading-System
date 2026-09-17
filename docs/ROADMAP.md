@@ -372,7 +372,9 @@ So: more context did not make the model better, it did make the answer later,
 and the delay did all the damage. The curve has no interior optimum on this
 hardware -- the optimum is at the left edge, and even there the model's fixed
 383 ms of non-prefill cost already exceeds the 250 ms half-life before context
-buys anything.
+buys anything. *(Qualified 2026-09-16: the 250 ms half-life is 2024-01-09's. On
+2024-01-15 it is nearer 500 ms, and the floor would not exceed it. See "After
+P5", P6.)*
 
 The model is deterministic at temperature 0, so the at-context column reproduces
 exactly between runs sharing a seed; the only thing that varies is the measured
@@ -543,7 +545,17 @@ catch its return.
 
 Ranked by how much they would change what this repository can claim.
 
-**P6. Separate "context is expensive" from "this serving stack recomputes it."**
+**P6. Measure the decay's half-life over 28 days, not one.** P4's headline, "half
+the value is gone by 250 ms", is 2024-01-09. The same curve, same settings, is
+committed for 2024-01-15 and keeps 59% of the value at 250 ms; its half-life is
+nearer 500 ms. P4's sharpest line, that the 383 ms model floor alone exceeds the
+half-life, is true on the first day and false on the second. P5 nearly shipped a
+conclusion drawn from one day, and this is the same shape. Needs no model:
+`titans_context_cost --skip-model` per day, a day as one observation.
+*Done when* the half-life is reported with an interval over 28 days, and README
+and `docs/CONTEXT_COST.md` say what that interval supports.
+
+**P7. Separate "context is expensive" from "this serving stack recomputes it."**
 P4 found that more context bought nothing and cost freshness, on Ollama, which
 recomputes the prompt every call. Consecutive decision points share almost all
 of their context, so prefix caching should collapse the prefill term and leave
@@ -552,27 +564,27 @@ sweep is repeated with prefix caching on and off, and the delivered-informedness
 difference at 512 trades is reported with its interval. If the cost disappears,
 P4's conclusion is about Ollama and must say so.
 
-**P7. Explain the six bimodal benchmark metrics.** Until the cause is known, the
+**P8. Explain the six bimodal benchmark metrics.** Until the cause is known, the
 regression gate's effect-size bar cannot apply to six of nine metrics, so they are
 ungated. The candidates are alignment, page colouring and core placement; telling
 them apart needs `perf` counters and a controlled allocator, not another
 statistic. *Done when* the mode a process lands in can be predicted from
 something other than its timing, and the gate conditions on it.
 
-**P8. A consumer that is not a sum.** P5 found that selection helps and the
+**P9. A consumer that is not a sum.** P5 found that selection helps and the
 redundancy term does not, but the downstream rule was a sum, and subsetting a sum
 can only help by dropping noise. Choosing which K trades enter a prompt at a fixed
 token budget is the same problem with a consumer where redundancy might matter.
-It is the one place λ > 0 has a reason to earn its keep. Depends on P6, because it
+It is the one place λ > 0 has a reason to earn its keep. Depends on P7, because it
 spends model calls.
 
-**P9. Why three of 28 days fail the label audit.** The intraday-trend hypothesis
+**P10. Why three of 28 days fail the label audit.** The intraday-trend hypothesis
 was implemented and rejected at five window widths. The 3 days are kept in the
 headline, with a sensitivity bound beside it. *Done when* a mechanism is found
 that predicts which days leak, or the label is changed and every walk-forward
 number is re-derived.
 
-**P10. A cross-commit benchmark series.** CI uploads one run per commit as an
+**P11. A cross-commit benchmark series.** CI uploads one run per commit as an
 artifact and nothing accumulates them, so "is this commit slower" still cannot be
 answered from CI. This is a storage decision, not a statistics one.
 
