@@ -1,0 +1,973 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Titans, Measured</title>
+<meta name="description" content="Results from the Titans fast/slow lane trading engine, every figure read from a committed results file.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=Martian+Mono:wdth,wght@75..112.5,400..600&display=swap">
+<style>
+  :root {
+    color-scheme: light;
+    --plane: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --ring: rgba(11, 11, 11, 0.10);
+    --wash: #f1f0ec;
+    --code: #f3f3f0;
+    --s1: #2a78d6;
+    --s2: #eb6834;
+    --s3: #1baf7a;
+    --s4: #eda100;
+    --s5: #e87ba4;
+    --good: #0ca30c;
+    --good-text: #006300;
+    --critical: #d03b3b;
+    --focus: #2a78d6;
+    --display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+    --sans: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --plane: #0d0d0d;
+      --surface: #1a1a19;
+      --ink: #ffffff;
+      --ink-2: #c3c2b7;
+      --muted: #898781;
+      --grid: #2c2c2a;
+      --axis: #383835;
+      --ring: rgba(255, 255, 255, 0.10);
+      --wash: #232321;
+      --code: #141413;
+      --s1: #3987e5;
+      --s2: #d95926;
+      --s3: #199e70;
+      --s4: #c98500;
+      --s5: #d55181;
+      --good-text: #0ca30c;
+      --focus: #3987e5;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --ring: rgba(255, 255, 255, 0.10);
+    --wash: #232321;
+    --code: #141413;
+    --s1: #3987e5;
+    --s2: #d95926;
+    --s3: #199e70;
+    --s4: #c98500;
+    --s5: #d55181;
+    --good-text: #0ca30c;
+    --focus: #3987e5;
+  }
+
+  body {
+    background: var(--plane);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding-inline: clamp(16px, 4vw, 40px);
+    padding-block: 48px 72px;
+  }
+  a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+  code, .mono { font-family: var(--mono); font-size: 0.8em; font-variation-settings: "wdth" 87.5; }
+
+  /* ---- masthead ---- */
+  .masthead { display: grid; gap: 18px; margin-bottom: 64px; }
+  .repo { font-family: var(--mono); font-size: 12px; color: var(--muted); margin: 0; letter-spacing: 0.02em; }
+  h1 {
+    font-family: var(--display);
+    font-variation-settings: "wdth" 62;
+    font-weight: 800;
+    font-size: clamp(64px, 13vw, 132px);
+    line-height: 0.86;
+    letter-spacing: -0.015em;
+    margin: 0;
+  }
+  .lede { font-size: clamp(18px, 2.2vw, 21px); line-height: 1.5; max-width: 60ch; margin: 0; color: var(--ink); text-wrap: pretty; }
+  .lede em { font-style: normal; background: linear-gradient(transparent 62%, var(--wash) 62%); }
+  .links { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 15px; }
+
+  /* ---- sections ---- */
+  .finding { display: grid; gap: 14px; margin-top: 72px; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+  h2 {
+    font-family: var(--display);
+    font-variation-settings: "wdth" 70;
+    font-weight: 750;
+    font-size: clamp(28px, 4vw, 40px);
+    line-height: 1.05;
+    letter-spacing: -0.005em;
+    margin: 0;
+    max-width: 28ch;
+    text-wrap: balance;
+  }
+  .prose { max-width: 66ch; display: grid; gap: 12px; }
+  .prose p { margin: 0; color: var(--ink-2); text-wrap: pretty; }
+  .prose strong { color: var(--ink); font-weight: 650; }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ---- figures ---- */
+  figure.viz {
+    margin: 8px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--ring);
+    border-radius: 10px;
+    padding: clamp(14px, 2.5vw, 24px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    min-width: 0;
+  }
+  .pair { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+  .viz-title { font-weight: 650; font-size: 15px; margin: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2); margin: 0; padding: 0; list-style: none; }
+  .legend li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+  .legend.rows { flex-direction: column; gap: 8px; }
+  .key { flex: none; display: inline-block; }
+  .key.dot { width: 10px; height: 10px; border-radius: 50%; }
+  .key.ring { width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--s1); }
+  .key.line { width: 16px; height: 2px; border-radius: 1px; }
+  .key.rect { width: 12px; height: 10px; border-radius: 2px; }
+  .key.band { width: 16px; height: 10px; border-radius: 2px; }
+  .plot { position: relative; min-width: 0; }
+  .plot svg { display: block; width: 100%; overflow: visible; }
+  figcaption { font-size: 13.5px; color: var(--ink-2); max-width: 78ch; line-height: 1.55; }
+  .source { margin: 0; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+  .source code { color: var(--ink-2); background: var(--code); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink); background: var(--wash); border-radius: 999px; padding: 1px 10px 1px 8px; white-space: nowrap; }
+  .pill .icon { font-weight: 800; font-size: 11px; line-height: 1; }
+  .pill.bad .icon { color: var(--critical); }
+  .pill.ok .icon { color: var(--good-text); }
+
+  details.table-view { font-size: 13px; }
+  details.table-view summary { cursor: pointer; color: var(--ink-2); width: fit-content; }
+  .tbl-wrap { overflow-x: auto; margin-top: 10px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 100%; }
+  th, td { text-align: right; padding: 5px 12px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; color: var(--ink-2); font-size: 12px; }
+
+  /* chart ink */
+  .ax text, .lbl { fill: var(--muted); font-size: 11.5px; font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .lbl.strong { fill: var(--ink); font-weight: 600; }
+  .lbl.mid { fill: var(--ink-2); }
+  .grid line { stroke: var(--grid); stroke-width: 1; }
+  .base { stroke: var(--axis); stroke-width: 1; }
+  .ref { stroke: var(--axis); stroke-width: 1; }
+  .f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); } .f5 { fill: var(--s5); }
+  .st1 { stroke: var(--s1); } .st2 { stroke: var(--s2); }
+  .fcrit { fill: var(--critical); }
+  .surf { fill: var(--surface); }
+  .surf-stroke { stroke: var(--surface); }
+  .wash1 { fill: var(--s1); fill-opacity: 0.10; }
+  .wash-neutral { fill: var(--muted); fill-opacity: 0.12; }
+  .hit { fill: transparent; cursor: default; outline: none; }
+  .hit:focus-visible + .focus-ring, .hit:hover + .focus-ring { stroke: var(--ink); stroke-width: 1.5; }
+  .focus-ring { fill: none; stroke: none; pointer-events: none; }
+  .cross { stroke: var(--ink-2); stroke-width: 1; pointer-events: none; visibility: hidden; }
+  .cross.on { visibility: visible; }
+
+  .tip {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--ring);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    min-width: 150px;
+    max-width: 260px;
+  }
+  .tip .t-head { color: var(--ink-2); font-size: 12px; margin-bottom: 4px; }
+  .tip .t-row { display: grid; grid-template-columns: 14px auto 1fr; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .tip .t-row + .t-row { margin-top: 3px; }
+  .tip .t-val { font-weight: 650; }
+  .tip .t-lab { color: var(--ink-2); }
+  .tip .t-key { width: 12px; height: 2px; border-radius: 1px; }
+
+  /* ---- refusals ---- */
+  .refusals { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); margin-top: 8px; }
+  .refusal { margin: 0; display: grid; gap: 10px; align-content: start; }
+  .term {
+    margin: 0;
+    background: var(--code);
+    border: 1px solid var(--ring);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-variation-settings: "wdth" 80;
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: var(--ink);
+    white-space: pre;
+  }
+  .term .mark { background: var(--wash); box-shadow: 0 0 0 2px var(--wash); border-radius: 2px; font-weight: 600; }
+  .refusal-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 12px; }
+  .refusal-head .tool { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+  .refusal p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+
+  footer.colophon { margin-top: 88px; padding-top: 24px; border-top: 1px solid var(--grid); display: grid; gap: 12px; font-size: 14px; color: var(--ink-2); max-width: 72ch; }
+  footer.colophon p { margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="masthead">
+  <p class="repo">GeoffreyWang1117 / High-Performance-Hybrid-Trading-System</p>
+  <h1>Titans</h1>
+  <p class="lede">A C++20 trading engine with a hard wall between a nanosecond fast path and a language model on a slow lane, and measurement that <em>refuses to print a number it cannot support</em>. Every figure below is read from a file committed under <code>results/</code>. None is typed in.</p>
+  <ul class="links">
+    <li><a href="https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System">Repository</a></li>
+    <li><a href="https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System/blob/main/PROJECT_ENGINEERING_GUIDE.md">Engineering guide</a></li>
+    <li><a href="https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System/blob/main/scripts/reproduce.sh">Reproduce every number</a></li>
+    <li><a href="https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System/blob/main/CONTRIBUTING.md">The rules</a></li>
+  </ul>
+
+  <figure class="viz" data-chart="scale" aria-label="Scale of the two lanes">
+    <p class="viz-title">Six orders of magnitude, measured on one host</p>
+    <div class="plot"></div>
+    <figcaption>One trade through the fast path takes <span class="num">420 ns</span> of handler work on average. One answer from llama3.1:8b with the smallest prompt takes <span class="num">413 ms</span>, about <span class="num">983,000×</span> longer. So the model is never in the request path; it publishes advice the fast path reads without waiting.</figcaption>
+    <p class="source">From <code>results/latency/ticktotrade_2024-01-15.json</code> <code>results/context/context_cost_llama31_8b.json</code></p>
+  </figure>
+</header>
+
+<main>
+
+<section class="finding" id="lane">
+  <p class="eyebrow">Roadmap P0 · what crosses the wall</p>
+  <h2>Ship the parameter, not the decision</h2>
+  <div class="prose">
+    <p>The slow lane first published its answer: size down on this trade. A threshold crossing is only correct at the instant it happens, and the median answer arrived three trades late, so the lane acted at nearly the right rate on the wrong trades. Only <strong class="num">40.1%</strong> of the ideal actions landed where they should.</p>
+    <p>Shipping the calibrated threshold instead, and letting the fast lane apply it to its own current window, put <strong class="num">89.8%</strong> there. It also made the result stop depending on when the slow lane happened to wake: the spread across five replays fell from <span class="num">0.0255</span> to <span class="num">0.0028</span>.</p>
+  </div>
+  <figure class="viz" data-chart="lanes">
+    <p class="viz-title">Informedness of five independent replays, by what the slow lane ships</p>
+    <ul class="legend rows"></ul>
+    <div class="plot"></div>
+    <figcaption>Informedness is the true-positive rate minus the false-positive rate for sizing down into trades whose price then moved against a market maker. 100,000 BTCUSDT trades of 2024-01-15, the same rule, the same trades and the same threshold in both rows; only the payload differs. Each payload declares its own horizon, so the same delivery path breaches its freshness contract shipping a decision and meets it shipping a threshold estimated over <span class="num">789,282 ms</span> of market.</figcaption>
+    <p class="source">From <code>results/lanes/advisory_decision_2024-01-15.txt</code> <code>results/lanes/advisory_parameter_2024-01-15.txt</code></p>
+    <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+  </figure>
+</section>
+
+<section class="finding" id="decay">
+  <p class="eyebrow">Roadmap P4 · the price of arriving late</p>
+  <h2>Advice loses its value inside the horizon. How fast depends on the day.</h2>
+  <div class="prose">
+    <p>Score the same flow rule against the trade that is current when its answer would land, rather than the trade it was computed for. No model is involved, so this is the cost of delay alone.</p>
+    <p>On 2024-01-09, <strong class="num">26%</strong> of the value survives 250 ms. On 2024-01-15, with identical settings, <strong class="num">59%</strong> does. The project's headline used the first day alone until this page plotted both; the rate now waits on a 28-day measurement.</p>
+  </div>
+  <figure class="viz" data-chart="decay">
+    <p class="viz-title">Share of zero-delay informedness still delivered, by delay</p>
+    <ul class="legend"></ul>
+    <div class="plot"></div>
+    <figcaption>300,000 trades per day, labelled toxic when the price moved 2 bps against the aggressor's counterparty within 1,000 ms. Delay is on a log scale; markers are measured points and the lines between them are straight. Vertical rules are the measured end-to-end latency of llama3.1:8b on an RTX 3090 with 8 and with 512 trades of context.</figcaption>
+    <p class="source">From <code>results/context/context_cost_llama31_8b.json</code> <code>results/context/decay_2024-01-15.json</code></p>
+    <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+  </figure>
+</section>
+
+<section class="finding" id="latency">
+  <p class="eyebrow">Roadmap P1 · tick to trade</p>
+  <h2>The benchmark number gets better as the system gets worse</h2>
+  <div class="prose">
+    <p>Five real stages run over real trades, each timed with one boundary stamp, so the stage means add up to the whole. Handler work averages <strong class="num">420 ns</strong> and the order book takes the largest share.</p>
+    <p>A trade's latency, though, runs from when it was due. Replay the same tape faster and the handler warms up, its p99 falling from <span class="num">1,844 ns</span> to <span class="num">621 ns</span>, while the queue in front of it pushes the p99 a trade actually experiences from <span class="num">36,593 ns</span> to <span class="num">2,168,517 ns</span>.</p>
+  </div>
+  <div class="pair">
+    <figure class="viz" data-chart="stages">
+      <p class="viz-title">Where the average trade's handler time goes</p>
+      <ul class="legend rows"></ul>
+      <div class="plot"></div>
+      <figcaption>400,000 trades of 2024-01-15 replayed at 2,000×. Ingest and order cost less than three times the clock read that times them, below <span class="num">60 ns</span>, so the tool prints their share and refuses their latency. The probe itself costs <span class="num">140 ns</span> per trade, measured and reported rather than assumed away.</figcaption>
+      <p class="source">From <code>results/latency/ticktotrade_2024-01-15.txt</code></p>
+      <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+    </figure>
+    <figure class="viz" data-chart="sweep">
+      <p class="viz-title">p99 latency as the tape is replayed faster</p>
+      <ul class="legend"></ul>
+      <div class="plot"></div>
+      <figcaption>Service is the handler's own work, the number a closed-loop benchmark reports. Response is measured from when each trade was due. Both axes are log scales, in nanoseconds and replay speed.</figcaption>
+      <p class="source">From <code>results/latency/ticktotrade_2024-01-15.txt</code></p>
+      <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+    </figure>
+  </div>
+</section>
+
+<section class="finding" id="walkforward">
+  <p class="eyebrow">Walk-forward · out of sample</p>
+  <h2>27 days the threshold never saw</h2>
+  <div class="prose">
+    <p>For each day, fit the policy's threshold on earlier days only and score it on that day. The run refuses to report anything if a training trade's timestamp reaches its test day. Out of sample, informedness averages <strong class="num">+0.1676</strong>, and its 95% interval <span class="num">[+0.1385, +0.1966]</span> excludes zero.</p>
+    <p>Fitting on the test day itself would have added <span class="num">+0.0049</span>, with an interval <span class="num">[−0.0032, +0.0144]</span> that contains zero. The single-day number was not inflated by in-sample calibration.</p>
+  </div>
+  <figure class="viz" data-chart="walkforward">
+    <p class="viz-title">Out-of-sample informedness, one point per test day</p>
+    <ul class="legend"></ul>
+    <div class="plot"></div>
+    <figcaption>BTCUSDT, 2024-01-09 to 2024-02-04. Hollow points are the 3 days whose labels failed the leakage audit. They stay in the mean and are named instead, because dropping days by a criterion computed from the same data is how a result gets selected into existence.</figcaption>
+    <p class="source">From <code>results/walkforward/BTCUSDT_2024-01-08_2024-02-04.json</code></p>
+    <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+  </figure>
+</section>
+
+<section class="finding" id="subset">
+  <p class="eyebrow">Roadmap P5 · subset selection</p>
+  <h2>Selection beats recency. The optimizer's clever term is not why.</h2>
+  <div class="prose">
+    <p>Pick 16 of the last 64 trades for the slow lane to read, and score the choice against forward labels the objective never sees, over 28 days with each day counted once. Every selection method beats taking the most recent 16. The best, <strong class="num">+0.0576</strong> and better on 21 of 28 days, survives a correction for having been picked from 11 methods.</p>
+    <p>That best method sets the redundancy weight λ to zero, which switches the QUBO's headline term off and leaves a sort by trade size. Raising λ costs <strong class="num">28%</strong> of the gain. Random selection, the control, does nothing.</p>
+  </div>
+  <figure class="viz" data-chart="subset">
+    <p class="viz-title">Informedness gained over the most recent 16 trades, with 95% intervals over days</p>
+    <ul class="legend"></ul>
+    <div class="plot"></div>
+    <figcaption>Each point is a mean over 28 days, one observation per day. λ values are placed as evenly spaced settings, not to scale.</figcaption>
+    <p class="source">From <code>results/subset/subset_28days.txt</code></p>
+    <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+  </figure>
+</section>
+
+<section class="finding" id="regression">
+  <p class="eyebrow">Roadmap P2 · regression gate</p>
+  <h2>Significant is not the same as worth failing a build</h2>
+  <div class="prose">
+    <p>Plant a slowdown of known size into 40 real benchmark runs and ask the gate whether the build got slower. A <span class="num">2%</span> slowdown is already statistically significant. A gate on significance alone would fire there, far more often than the noise justifies, and get switched off within a week.</p>
+    <p>This gate also requires the shift to exceed three times the series' own dispersion with its steps removed. It first fires at <strong class="num">6%</strong>.</p>
+  </div>
+  <figure class="viz" data-chart="regression">
+    <p class="viz-title">Size of the detected shift against the size of the planted one</p>
+    <ul class="legend"></ul>
+    <div class="plot"></div>
+    <figcaption>Change points by E-Divisive with a permutation test, over 40 committed runs with the last 12 slowed. At 1% no change point was found at all; that row is in the table.</figcaption>
+    <p class="source">From <code>results/regression/sensitivity.txt</code></p>
+    <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
+  </figure>
+</section>
+
+<section class="finding" id="refusals">
+  <p class="eyebrow">Refusals</p>
+  <h2>Four things the tools declined to say</h2>
+  <div class="prose">
+    <p>Each block is copied by the build script from a committed transcript, as the tool printed it.</p>
+  </div>
+  <div class="refusals"></div>
+</section>
+
+</main>
+
+<footer class="colophon">
+  <p><strong>How this page is built.</strong> <code>scripts/build_site.py</code> reads the files named under each figure and writes this page; the template holds no results. <code>build_site.py --check</code> fails when a results file changes and the page was not rebuilt. Built from <code>results/</code> as of commit <span class="mono">4b80b42 2026-09-09</span>.</p>
+  <p>Research software. Nothing here has been run against live capital, and nothing here is trading advice.</p>
+</footer>
+
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const DATA = {"results_commit":"4b80b42 2026-09-09","scale":{"fast_ns":420.3,"slow_ms":413.169,"ratio":983033.5474660957,"ratio_3sf":983000.0},"lanes":{"sources":["results/lanes/advisory_decision_2024-01-15.txt","results/lanes/advisory_parameter_2024-01-15.txt"],"decision":{"runs":[-0.0102,-0.0115,0.0421,-0.009,-0.0235],"ideal_actions":3320,"lane_actions":3103,"both":1332,"agreement_pct":40.1,"median":-0.0102,"sd":0.0255,"horizon_ms":1000,"slo":"BREACHED"},"parameter":{"runs":[0.2399,0.2426,0.2416,0.2454,0.2469],"ideal_actions":3320,"lane_actions":5530,"both":2983,"agreement_pct":89.8,"median":0.2426,"sd":0.0028,"horizon_ms":789282,"slo":"MET"}},"decay":{"days":[{"day":"2024-01-09","threshold_bps":2,"horizon_ms":1000,"points":[{"delay_ms":0,"informedness":0.0759164,"kept_pct":100.0},{"delay_ms":25,"informedness":0.0568221,"kept_pct":74.84825413217699},{"delay_ms":50,"informedness":0.041597,"kept_pct":54.79316722078497},{"delay_ms":100,"informedness":0.0409488,"kept_pct":53.93933326659325},{"delay_ms":250,"informedness":0.0195374,"kept_pct":25.735414218798574},{"delay_ms":500,"informedness":0.014031,"kept_pct":18.482172495007667},{"delay_ms":1000,"informedness":0.00860528,"kept_pct":11.335205568230316},{"delay_ms":2000,"informedness":0.00877556,"kept_pct":11.559504929106229},{"delay_ms":4000,"informedness":0.000942701,"kept_pct":1.2417619908214825}],"by_delay":{"0":{"delay_ms":0,"informedness":0.0759164,"kept_pct":100.0},"25":{"delay_ms":25,"informedness":0.0568221,"kept_pct":74.84825413217699},"50":{"delay_ms":50,"informedness":0.041597,"kept_pct":54.79316722078497},"100":{"delay_ms":100,"informedness":0.0409488,"kept_pct":53.93933326659325},"250":{"delay_ms":250,"informedness":0.0195374,"kept_pct":25.735414218798574},"500":{"delay_ms":500,"informedness":0.014031,"kept_pct":18.482172495007667},"1000":{"delay_ms":1000,"informedness":0.00860528,"kept_pct":11.335205568230316},"2000":{"delay_ms":2000,"informedness":0.00877556,"kept_pct":11.559504929106229},"4000":{"delay_ms":4000,"informedness":0.000942701,"kept_pct":1.2417619908214825}}},{"day":"2024-01-15","threshold_bps":2,"horizon_ms":1000,"points":[{"delay_ms":0,"informedness":0.130237,"kept_pct":100.0},{"delay_ms":25,"informedness":0.099495,"kept_pct":76.3953408017691},{"delay_ms":50,"informedness":0.0979393,"kept_pct":75.20082618610688},{"delay_ms":100,"informedness":0.0769254,"kept_pct":59.06570329476263},{"delay_ms":250,"informedness":0.0773833,"kept_pct":59.41729308875359},{"delay_ms":500,"informedness":0.0640809,"kept_pct":49.203298601779835},{"delay_ms":1000,"informedness":0.0287343,"kept_pct":22.063084991208335},{"delay_ms":2000,"informedness":0.00456793,"kept_pct":3.5073980512450387},{"delay_ms":4000,"informedness":0.0140173,"kept_pct":10.762916836229335}],"by_delay":{"0":{"delay_ms":0,"informedness":0.130237,"kept_pct":100.0},"25":{"delay_ms":25,"informedness":0.099495,"kept_pct":76.3953408017691},"50":{"delay_ms":50,"informedness":0.0979393,"kept_pct":75.20082618610688},"100":{"delay_ms":100,"informedness":0.0769254,"kept_pct":59.06570329476263},"250":{"delay_ms":250,"informedness":0.0773833,"kept_pct":59.41729308875359},"500":{"delay_ms":500,"informedness":0.0640809,"kept_pct":49.203298601779835},"1000":{"delay_ms":1000,"informedness":0.0287343,"kept_pct":22.063084991208335},"2000":{"delay_ms":2000,"informedness":0.00456793,"kept_pct":3.5073980512450387},"4000":{"delay_ms":4000,"informedness":0.0140173,"kept_pct":10.762916836229335}}}],"model":"llama3.1:8b","arms":[{"context_trades":8,"total_ms":413.169,"prefill_ms":29.905},{"context_trades":32,"total_ms":515.627,"prefill_ms":83.14},{"context_trades":128,"total_ms":708.418,"prefill_ms":250.429},{"context_trades":512,"total_ms":1608.17,"prefill_ms":963.031},{"context_trades":1024,"total_ms":2887.01,"prefill_ms":1988.25}],"by_context":{"8":{"context_trades":8,"total_ms":413.169,"prefill_ms":29.905},"32":{"context_trades":32,"total_ms":515.627,"prefill_ms":83.14},"128":{"context_trades":128,"total_ms":708.418,"prefill_ms":250.429},"512":{"context_trades":512,"total_ms":1608.17,"prefill_ms":963.031},"1024":{"context_trades":1024,"total_ms":2887.01,"prefill_ms":1988.25}},"sources":["results/context/context_cost_llama31_8b.json","results/context/context_cost_llama31_8b.txt","results/context/decay_2024-01-15.json"]},"latency":{"ticks":400000,"speed":2000,"resolvable_above_ns":60.0,"probe_ns_per_tick":139.735,"service_mean_ns":420.3,"service_p99_ns":1100.9,"response_p99_ns":78909.6,"ratio":71.67735489145245,"stages":[{"stage":"ingest","mean":"under floor","p50":"under floor","p90":"under floor","p99":"110.3 ns","p999":"210.3 ns","share_pct":6.6},{"stage":"book","mean":"170.0 ns","p50":"120.3 ns","p90":"300.9 ns","p99":"780.9 ns","p999":"1609.2 ns","share_pct":40.4},{"stage":"signal","mean":"104.6 ns","p50":"100.3 ns","p90":"130.3 ns","p99":"210.3 ns","p999":"580.9 ns","share_pct":24.9},{"stage":"risk","mean":"90.8 ns","p50":"90.3 ns","p90":"90.3 ns","p99":"130.3 ns","p999":"290.3 ns","share_pct":21.6},{"stage":"order","mean":"under floor","p50":"under floor","p90":"under floor","p99":"under floor","p999":"under floor","share_pct":6.5}],"sweep":[{"speed":125,"interval_ns":8000,"service_p99_ns":1844,"corrected_p99_ns":1854,"response_p99_ns":36593,"late_pct":15.9,"synthesised":4},{"speed":250,"interval_ns":4000,"service_p99_ns":1666,"corrected_p99_ns":1666,"response_p99_ns":43370,"late_pct":25.9,"synthesised":7},{"speed":500,"interval_ns":2000,"service_p99_ns":1496,"corrected_p99_ns":1534,"response_p99_ns":51201,"late_pct":35.5,"synthesised":382},{"speed":1000,"interval_ns":1000,"service_p99_ns":1308,"corrected_p99_ns":1430,"response_p99_ns":60839,"late_pct":46.1,"synthesised":1673},{"speed":2000,"interval_ns":500,"service_p99_ns":1162,"corrected_p99_ns":1487,"response_p99_ns":78307,"late_pct":54.4,"synthesised":10319},{"speed":8000,"interval_ns":125,"service_p99_ns":913,"corrected_p99_ns":1553,"response_p99_ns":142760,"late_pct":64.1,"synthesised":630510},{"speed":32000,"interval_ns":31,"service_p99_ns":682,"corrected_p99_ns":828,"response_p99_ns":1190275,"late_pct":73.3,"synthesised":4164455},{"speed":64000,"interval_ns":16,"service_p99_ns":621,"corrected_p99_ns":677,"response_p99_ns":2168517,"late_pct":80.3,"synthesised":8868796}],"sweep_first":{"speed":125,"interval_ns":8000,"service_p99_ns":1844,"corrected_p99_ns":1854,"response_p99_ns":36593,"late_pct":15.9,"synthesised":4},"sweep_last":{"speed":64000,"interval_ns":16,"service_p99_ns":621,"corrected_p99_ns":677,"response_p99_ns":2168517,"late_pct":80.3,"synthesised":8868796},"sources":["results/latency/ticktotrade_2024-01-15.txt","results/latency/ticktotrade_2024-01-15.json"]},"walkforward":{"folds":[{"date":"2024-01-09","oos":0.0246074,"in_sample":0.028503,"leaky":false},{"date":"2024-01-10","oos":0.0361992,"in_sample":0.0380125,"leaky":false},{"date":"2024-01-11","oos":0.0520149,"in_sample":0.0529517,"leaky":false},{"date":"2024-01-12","oos":0.0509692,"in_sample":0.0495096,"leaky":false},{"date":"2024-01-13","oos":0.245816,"in_sample":0.256402,"leaky":false},{"date":"2024-01-14","oos":0.172664,"in_sample":0.186136,"leaky":false},{"date":"2024-01-15","oos":0.153871,"in_sample":0.160786,"leaky":false},{"date":"2024-01-16","oos":0.120796,"in_sample":0.121101,"leaky":false},{"date":"2024-01-17","oos":0.194583,"in_sample":0.236346,"leaky":false},{"date":"2024-01-18","oos":0.164437,"in_sample":0.150163,"leaky":false},{"date":"2024-01-19","oos":0.107846,"in_sample":0.0875793,"leaky":false},{"date":"2024-01-20","oos":0.323845,"in_sample":0.404811,"leaky":true},{"date":"2024-01-21","oos":0.178514,"in_sample":0.212052,"leaky":false},{"date":"2024-01-22","oos":0.132621,"in_sample":0.127485,"leaky":false},{"date":"2024-01-23","oos":0.294342,"in_sample":0.278886,"leaky":true},{"date":"2024-01-24","oos":0.263752,"in_sample":0.27007,"leaky":false},{"date":"2024-01-25","oos":0.225428,"in_sample":0.223076,"leaky":false},{"date":"2024-01-26","oos":0.105664,"in_sample":0.0905946,"leaky":false},{"date":"2024-01-27","oos":0.222757,"in_sample":0.245294,"leaky":false},{"date":"2024-01-28","oos":0.188531,"in_sample":0.175112,"leaky":false},{"date":"2024-01-29","oos":0.14485,"in_sample":0.135198,"leaky":false},{"date":"2024-01-30","oos":0.156216,"in_sample":0.129655,"leaky":false},{"date":"2024-01-31","oos":0.189683,"in_sample":0.178333,"leaky":false},{"date":"2024-02-01","oos":0.239974,"in_sample":0.243405,"leaky":true},{"date":"2024-02-02","oos":0.199717,"in_sample":0.17422,"leaky":false},{"date":"2024-02-03","oos":0.249715,"in_sample":0.276664,"leaky":false},{"date":"2024-02-04","oos":0.0857212,"in_sample":0.12503,"leaky":false}],"oos":{"mean":0.167598,"ci_lo":0.13847,"ci_hi":0.196639,"level":0.95,"valid":true,"excludes_zero":true},"gap":{"mean":0.0048979,"ci_lo":-0.00323056,"ci_hi":0.014418,"valid":true},"leaky_days":["2024-01-20","2024-01-23","2024-02-01"],"n_leaky":3,"days":28,"n_folds":27,"sources":["results/walkforward/BTCUSDT_2024-01-08_2024-02-04.json"]},"subset":{"rows":[{"method":"random","label":"random-16","lambda":null,"diff":-0.0009,"lo":-0.023,"hi":0.0213,"excludes_zero":false,"days_better":12,"days":28},{"method":"greedy","label":"greedy l=0.00","lambda":0.0,"diff":0.0576,"lo":0.0323,"hi":0.0827,"excludes_zero":true,"days_better":21,"days":28},{"method":"greedy","label":"greedy l=0.10","lambda":0.1,"diff":0.0546,"lo":0.0295,"hi":0.0806,"excludes_zero":true,"days_better":21,"days":28},{"method":"greedy","label":"greedy l=0.50","lambda":0.5,"diff":0.0408,"lo":0.0145,"hi":0.0665,"excludes_zero":true,"days_better":20,"days":28},{"method":"greedy","label":"greedy l=1.00","lambda":1.0,"diff":0.0415,"lo":0.0152,"hi":0.0666,"excludes_zero":true,"days_better":20,"days":28},{"method":"greedy","label":"greedy l=2.00","lambda":2.0,"diff":0.0414,"lo":0.0162,"hi":0.0661,"excludes_zero":true,"days_better":20,"days":28},{"method":"annealing","label":"qubo/sa l=0.00","lambda":0.0,"diff":0.0553,"lo":0.0302,"hi":0.0812,"excludes_zero":true,"days_better":21,"days":28},{"method":"annealing","label":"qubo/sa l=0.10","lambda":0.1,"diff":0.0527,"lo":0.027,"hi":0.0783,"excludes_zero":true,"days_better":21,"days":28},{"method":"annealing","label":"qubo/sa l=0.50","lambda":0.5,"diff":0.0422,"lo":0.0174,"hi":0.0669,"excludes_zero":true,"days_better":20,"days":28},{"method":"annealing","label":"qubo/sa l=1.00","lambda":1.0,"diff":0.0403,"lo":0.0149,"hi":0.0651,"excludes_zero":true,"days_better":20,"days":28},{"method":"annealing","label":"qubo/sa l=2.00","lambda":2.0,"diff":0.0425,"lo":0.0167,"hi":0.0674,"excludes_zero":true,"days_better":20,"days":28}],"best_row":{"method":"greedy","label":"greedy l=0.00","lambda":0.0,"diff":0.0576,"lo":0.0323,"hi":0.0827,"excludes_zero":true,"days_better":21,"days":28},"random_row":{"method":"random","label":"random-16","lambda":null,"diff":-0.0009,"lo":-0.023,"hi":0.0213,"excludes_zero":false,"days_better":12,"days":28},"greedy_max_lambda":{"method":"greedy","label":"greedy l=2.00","lambda":2.0,"diff":0.0414,"lo":0.0162,"hi":0.0661,"excludes_zero":true,"days_better":20,"days":28},"redundancy_cost_pct":28.125,"best":{"label":"greedy l=0.00","methods":11,"sign_p":0.00045,"bar":0.0209,"survives":true},"sources":["results/subset/subset_28days.txt","results/subset/subset_28days.json"]},"regression":{"baseline_runs":40,"injected_runs":12,"rows":[{"injected_pct":1,"exit":0,"shift_pct":null,"p":null,"effect_sd":null},{"injected_pct":2,"exit":0,"shift_pct":2.8,"p":0.005,"effect_sd":1.3},{"injected_pct":3,"exit":0,"shift_pct":3.9,"p":0.001,"effect_sd":1.8},{"injected_pct":4,"exit":0,"shift_pct":4.9,"p":0.001,"effect_sd":2.3},{"injected_pct":5,"exit":0,"shift_pct":5.9,"p":0.001,"effect_sd":2.8},{"injected_pct":6,"exit":6,"shift_pct":6.9,"p":0.001,"effect_sd":3.2},{"injected_pct":7,"exit":6,"shift_pct":7.9,"p":0.001,"effect_sd":3.7},{"injected_pct":8,"exit":6,"shift_pct":8.9,"p":0.001,"effect_sd":4.2},{"injected_pct":10,"exit":6,"shift_pct":10.9,"p":0.001,"effect_sd":5.1},{"injected_pct":15,"exit":6,"shift_pct":15.9,"p":0.001,"effect_sd":7.5},{"injected_pct":20,"exit":6,"shift_pct":21.0,"p":0.001,"effect_sd":9.8},{"injected_pct":30,"exit":6,"shift_pct":31.1,"p":0.001,"effect_sd":14.0}],"first_fire_pct":6,"first_significant_pct":2,"at_first_fire":{"injected_pct":6,"exit":6,"shift_pct":6.9,"p":0.001,"effect_sd":3.2},"at_first_significant":{"injected_pct":2,"exit":0,"shift_pct":2.8,"p":0.005,"effect_sd":1.3},"sources":["results/regression/sensitivity.txt"]},"refusals":[{"source":"results/latency/ticktotrade_2024-01-15.txt","tool":"titans_ticktotrade","lines":["  stage             mean           p50           p90           p99         p99.9    share","  ingest     under floor   under floor   under floor      110.3 ns      210.3 ns     6.6%","  order      under floor   under floor   under floor   under floor   under floor     6.5%","","\"under floor\" is a refusal, not a small number: below 60.0 ns the","  histogram is recording the probe rather than the stage."],"why":"Two stages cost less than three times the clock read that times them. The tool prints their share of the total and refuses their latency."},{"source":"results/subset/subset_28days.txt","tool":"titans_subset","lines":["  Paired over 2000 windows; warm minus cold, lower is better.","    mean difference        +6.2965e-04","    95% CI over windows    [-7.7119e-04, +2.0793e-03]","    against the energy     6.2e-07 of |-1023.7|","    warm lower on          988 of 2000 windows","","  NOT RESOLVED. The interval spans zero and the difference is","  6.2e-07 of the energy. No direction is claimed: there is nothing","  for a good start to save, because the annealer already reaches","  the optimum from a random one at this size."],"why":"Warm-starting the annealer differs from a cold start in the seventh significant figure. An earlier version announced a direction for it; this one does not."},{"source":"results/lanes/advisory_decision_2024-01-15.txt","tool":"titans_lanes --advisory decision","lines":["  The producer declared a horizon of 1000 ms for what it ships (decision).","  SLO: offered-age p99 <= 1.00 x declared = 1000 ms ... BREACHED","","  exit 5"],"why":"Advice arrives older than the horizon it predicts over, so the run fails its own freshness contract. scripts/reproduce.sh requires this exit code."},{"source":"results/walkforward/run_2024-01-08_2024-02-04.txt","tool":"titans_walkforward","lines":["  aggressor side: worst deviation from chance 0.1570 on 2024-01-23 (limit 0.10)","  trailing flow:  best 0.8826, worst 0.5554 on 2024-01-09","  [LEAK] 3 of 28 days exceed the limit. Those days' folds are kept in the aggregate and named above rather than dropped:","         removing days by a criterion computed from the same data is how a result gets selected into existence."],"why":"Three days' labels fail the leakage audit. They stay in the headline, named, with a sensitivity bound beside it instead of in place of it."}]};
+  const NS = "http://www.w3.org/2000/svg";
+
+  // ---------- small helpers ----------
+  function svg(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function text(parent, x, y, str, cls, anchor, extra) {
+    const t = svg("text", Object.assign({ x, y, class: cls || "lbl", "text-anchor": anchor || "start" }, extra || {}), parent);
+    t.textContent = str;
+    return t;
+  }
+  function html(tag, cls, str) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (str != null) e.textContent = str;
+    return e;
+  }
+  const minus = (s) => s.replace(/-/g, "−");
+  const sgn = (v, d) => minus((v >= 0 ? "+" : "") + v.toFixed(d));
+  const grp = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  function ns(v) {
+    if (v >= 1e6) return grp(v / 1e6, v >= 1e7 ? 0 : 2) + " ms";
+    if (v >= 1e3) return grp(v / 1e3, v >= 1e4 ? 0 : 1) + " µs";
+    return grp(v, 0) + " ns";
+  }
+  const lin = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+  const logs = (d0, d1, r0, r1) => {
+    const a = Math.log10(d0), b = Math.log10(d1);
+    return (v) => r0 + ((Math.log10(v) - a) / (b - a)) * (r1 - r0);
+  };
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function inkFor(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+    if (!m) return "#ffffff";
+    const n = parseInt(m[1], 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => {
+      x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    });
+    const L = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    return L > 0.28 ? "#0b0b0b" : "#ffffff";
+  }
+
+  // ---------- legend, table, tooltip ----------
+  function legend(fig, items) {
+    const ul = fig.querySelector(".legend");
+    ul.replaceChildren();
+    for (const it of items) {
+      const li = html("li");
+      const key = html("span", "key " + it.key);
+      if (it.color) key.style.background = `var(${it.color})`;
+      if (it.border) key.style.borderColor = `var(${it.border})`;
+      if (it.opacity) key.style.opacity = it.opacity;
+      li.append(key, html("span", null, it.label));
+      if (it.extra) for (const x of it.extra) li.append(x);
+      ul.append(li);
+    }
+  }
+  function pill(ok, label) {
+    const p = html("span", "pill " + (ok ? "ok" : "bad"));
+    p.append(html("span", "icon", ok ? "✓" : "✕"), html("span", null, label));
+    return p;
+  }
+  function table(fig, head, rows) {
+    const wrap = fig.querySelector(".tbl-wrap");
+    if (!wrap) return;
+    const t = html("table"), thead = html("thead"), tr = html("tr");
+    for (const h of head) tr.append(html("th", null, h));
+    thead.append(tr); t.append(thead);
+    const tb = html("tbody");
+    for (const r of rows) { const row = html("tr"); for (const c of r) row.append(html("td", null, c)); tb.append(row); }
+    t.append(tb); wrap.replaceChildren(t);
+  }
+  function tipper(plot) {
+    const tip = html("div", "tip"); tip.hidden = true; plot.append(tip);
+    return {
+      show(x, y, head, rows) {
+        tip.replaceChildren();
+        if (head) tip.append(html("div", "t-head", head));
+        for (const r of rows) {
+          const row = html("div", "t-row");
+          const k = html("span", "t-key"); if (r.color) k.style.background = `var(${r.color})`;
+          row.append(k, html("span", "t-val", r.value), html("span", "t-lab", r.label || ""));
+          tip.append(row);
+        }
+        tip.hidden = false;
+        const pw = plot.clientWidth, tw = tip.offsetWidth, th = tip.offsetHeight;
+        let left = x + 14; if (left + tw > pw) left = Math.max(0, x - tw - 14);
+        let top = y - th - 10; if (top < 0) top = y + 14;
+        tip.style.left = left + "px"; tip.style.top = top + "px";
+      },
+      hide() { tip.hidden = true; },
+    };
+  }
+  // A focusable, hoverable hit area bigger than the mark it sits on.
+  function hit(g, shape, attrs, onShow, onHide, label) {
+    const h = svg(shape, Object.assign({ class: "hit", tabindex: 0, role: "img", "aria-label": label }, attrs), g);
+    const ringAttrs = Object.assign({}, attrs, { class: "focus-ring" });
+    svg(shape, ringAttrs, g);
+    const show = (ev) => {
+      const box = g.ownerSVGElement.getBoundingClientRect();
+      const b = h.getBoundingClientRect();
+      const px = ev && ev.clientX != null ? ev.clientX - box.left : b.left - box.left + b.width / 2;
+      const py = ev && ev.clientY != null ? ev.clientY - box.top : b.top - box.top;
+      onShow(px, py);
+    };
+    h.addEventListener("pointerenter", show);
+    h.addEventListener("pointermove", show);
+    h.addEventListener("pointerleave", onHide);
+    h.addEventListener("focus", () => show(null));
+    h.addEventListener("blur", onHide);
+    return h;
+  }
+  function yGrid(g, ticks, y, x0, x1, fmt) {
+    const grid = svg("g", { class: "grid" }, g), ax = svg("g", { class: "ax" }, g);
+    for (const t of ticks) {
+      svg("line", { x1: x0, x2: x1, y1: y(t), y2: y(t) }, grid);
+      text(ax, x0 - 8, y(t) + 4, fmt(t), "lbl", "end");
+    }
+  }
+  function xTicks(g, ticks, x, yBase, fmt) {
+    const ax = svg("g", { class: "ax" }, g);
+    for (const t of ticks) text(ax, x(t), yBase + 18, fmt(t), "lbl", "middle");
+  }
+  function mount(fig, draw) {
+    const plot = fig.querySelector(".plot");
+    let last = 0;
+    const run = () => {
+      const w = Math.floor(plot.clientWidth);
+      if (!w || w === last) return;
+      last = w;
+      plot.querySelectorAll("svg, .tip").forEach((n) => n.remove());
+      draw(plot, w);
+    };
+    run();
+    fig._redraw = () => { last = 0; run(); };
+    if ("ResizeObserver" in window) new ResizeObserver(run).observe(plot);
+  }
+
+  // ---------- 0. the scale strip ----------
+  function scaleChart(fig) {
+    const S = DATA.scale;
+    mount(fig, (plot, W) => {
+      const H = 100, m = { l: 14, r: 14, t: 38, b: 30 };
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": `Fast path ${S.fast_ns.toFixed(0)} nanoseconds; model answer ${S.slow_ms.toFixed(0)} milliseconds` }, plot);
+      const x = logs(1e-9, 10, m.l, W - m.r);
+      const y = H - m.b;
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y, y2: y }, root);
+      const ax = svg("g", { class: "ax" }, root);
+      const decades = [[1e-9, "1 ns"], [1e-6, "1 µs"], [1e-3, "1 ms"], [1, "1 s"]];
+      for (const [v, l] of decades) {
+        svg("line", { class: "base", x1: x(v), x2: x(v), y1: y - 4, y2: y + 4 }, root);
+        text(ax, x(v), y + 20, l, "lbl", "middle");
+      }
+      const fast = S.fast_ns * 1e-9, slow = S.slow_ms * 1e-3;
+      const fx = x(fast), sx = x(slow);
+      svg("rect", { class: "wash1", x: fx, y: y - 16, width: sx - fx, height: 12, rx: 2 }, root);
+      const narrow = W < 560;
+      const ends = [[fx, "f1", `fast path · ${grp(S.fast_ns)} ns`, "start", narrow ? 8 : m.t - 12],
+                    [sx, "f2", `model answer · ${grp(S.slow_ms)} ms`, "end", m.t - 12]];
+      for (const [px, cls, label, anchor, ly] of ends) {
+        svg("circle", { cx: px, cy: y - 10, r: 6, class: "surf" }, root);
+        svg("circle", { cx: px, cy: y - 10, r: 4.5, class: cls }, root);
+        text(root, anchor === "start" ? px - 4 : px + 4, ly, label, "lbl strong", anchor);
+      }
+      text(root, (fx + sx) / 2, y - 22, `${grp(S.ratio_3sf)} ×`, "lbl mid", "middle");
+    });
+  }
+
+  // ---------- 1. lanes dot strip ----------
+  function lanesChart(fig) {
+    const L = DATA.lanes;
+    const rows = [
+      { key: "decision", name: "Ships the decision", color: "--s1", cls: "f1" },
+      { key: "parameter", name: "Ships the threshold", color: "--s2", cls: "f2" },
+    ];
+    legend(fig, rows.map((r) => {
+      const d = L[r.key];
+      const agree = html("span", "num", `· ${d.agreement_pct.toFixed(1)}% of ideal actions on the right trade`);
+      return { key: "dot", color: r.color, label: r.name,
+        extra: [agree, pill(d.slo === "MET", d.slo === "MET" ? "freshness SLO met" : "SLO breached · exit 5")] };
+    }));
+    table(fig, ["payload", "run 1", "run 2", "run 3", "run 4", "run 5", "median", "sd", "agreement", "SLO"],
+      rows.map((r) => { const d = L[r.key]; return [r.name, ...d.runs.map((v) => sgn(v, 4)), sgn(d.median, 4), d.sd.toFixed(4), d.agreement_pct.toFixed(1) + "%", d.slo]; }));
+
+    mount(fig, (plot, W) => {
+      const band = 50, m = { l: 44, r: 16, t: 10, b: 34 }, H = m.t + band * rows.length + m.b;
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Informedness by replay for each payload" }, plot);
+      const lo = -0.05, hi = 0.30;
+      const x = lin(lo, hi, m.l, W - m.r);
+      const ticks = W < 480 ? [0, 0.1, 0.2, 0.3] : [-0.05, 0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3];
+      const grid = svg("g", { class: "grid" }, root), ax = svg("g", { class: "ax" }, root);
+      for (const t of ticks) {
+        svg("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b }, grid);
+        text(ax, x(t), H - m.b + 18, t === 0 ? "0" : sgn(t, 2), "lbl", "middle");
+      }
+      svg("line", { class: "base", x1: x(0), x2: x(0), y1: m.t, y2: H - m.b }, root);
+      const tip = tipper(plot);
+      rows.forEach((r, i) => {
+        const d = L[r.key], cy = m.t + band * i + band / 2;
+        text(root, m.l - 10, cy + 4, i === 0 ? "decision" : "threshold", "lbl", "end");
+        const mx = x(d.median);
+        svg("line", { x1: mx, x2: mx, y1: cy - 15, y2: cy + 15, stroke: "var(--ink-2)", "stroke-width": 2, "stroke-linecap": "round" }, root);
+        text(root, mx, cy - 19, "median " + sgn(d.median, 4), "lbl mid", d.median > 0.2 ? "end" : "start");
+        const g = svg("g", {}, root);
+        d.runs.forEach((v, j) => {
+          const cx = x(v), jitter = (j - 2) * 3;
+          svg("circle", { cx, cy: cy + jitter, r: 6, class: "surf" }, g);
+          svg("circle", { cx, cy: cy + jitter, r: 4.5, class: r.cls }, g);
+          hit(g, "circle", { cx, cy: cy + jitter, r: 12 },
+            (px, py) => tip.show(px, py, `${r.name} · run ${j + 1} of 5`, [{ color: r.color, value: sgn(v, 4), label: "informedness" }]),
+            () => tip.hide(), `${r.name}, run ${j + 1}: ${sgn(v, 4)}`);
+        });
+      });
+    });
+  }
+
+  // ---------- 2. decay ----------
+  function decayChart(fig) {
+    const D = DATA.decay;
+    const series = D.days.map((d, i) => ({ day: d.day, color: i ? "--s2" : "--s1", st: i ? "st2" : "st1", f: i ? "f2" : "f1",
+      pts: d.points.filter((p) => p.delay_ms > 0) }));
+    legend(fig, series.map((s) => ({ key: "line", color: s.color, label: s.day })).concat([
+      { key: "line", color: "--axis", label: `${D.model} latency (measured)` }]));
+    const delays = series[0].pts.map((p) => p.delay_ms);
+    table(fig, ["delay", ...D.days.flatMap((d) => [`${d.day} informedness`, "kept"])],
+      D.days[0].points.map((p, i) => [p.delay_ms + " ms", ...D.days.flatMap((d) => [sgn(d.points[i].informedness, 4), d.points[i].kept_pct.toFixed(1) + "%"])]));
+
+    mount(fig, (plot, W) => {
+      const m = { l: 46, r: 18, t: 40, b: 36 }, H = Math.max(260, Math.min(340, W * 0.48));
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Share of informedness kept as delivery delay grows, two days" }, plot);
+      const x = logs(18, 5200, m.l, W - m.r), y = lin(0, 110, H - m.b, m.t);
+      yGrid(root, [0, 25, 50, 75, 100], y, m.l, W - m.r, (t) => t + "%");
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, root);
+      const tickSet = W < 520 ? [25, 100, 500, 2000] : delays;
+      xTicks(root, tickSet, x, H - m.b, (t) => (t >= 1000 ? t / 1000 + " s" : t + " ms"));
+      text(root, W - m.r, y(50) - 6, "half", "lbl", "end");
+
+      // measured model latencies
+      const marks = [D.by_context["8"], D.by_context["512"]];
+      marks.forEach((a, i) => {
+        const px = x(a.total_ms);
+        svg("line", { class: "ref", x1: px, x2: px, y1: m.t - 4, y2: H - m.b }, root);
+        const label = `${a.context_trades} trades · ${grp(a.total_ms)} ms`;
+        text(root, px + (i ? -6 : 6), m.t - 12 - (i ? 0 : 14), label, "lbl mid", i ? "end" : "start");
+      });
+
+      for (const s of series) {
+        const d = s.pts.map((p, i) => `${i ? "L" : "M"}${x(p.delay_ms)},${y(p.kept_pct)}`).join(" ");
+        svg("path", { d, fill: "none", class: s.st, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, root);
+      }
+      const dots = svg("g", {}, root);
+      for (const s of series) for (const p of s.pts) {
+        svg("circle", { cx: x(p.delay_ms), cy: y(p.kept_pct), r: 6, class: "surf" }, dots);
+        svg("circle", { cx: x(p.delay_ms), cy: y(p.kept_pct), r: 4, class: s.f }, dots);
+      }
+      // label the 250 ms points, the story's two numbers
+      series.forEach((s, i) => {
+        const p = s.pts.find((q) => q.delay_ms === 250);
+        text(root, x(250) + 9, y(p.kept_pct) + (i ? -9 : 16), Math.round(p.kept_pct) + "%", "lbl strong", "start");
+      });
+
+      // crosshair snapping to measured delays
+      const tip = tipper(plot);
+      const cross = svg("line", { class: "cross", y1: m.t, y2: H - m.b, x1: 0, x2: 0 }, root);
+      const overlay = svg("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0,
+        "aria-label": "Move across the chart to read both days at each delay" }, root);
+      let idx = 0;
+      const place = (i) => {
+        idx = Math.max(0, Math.min(delays.length - 1, i));
+        const dx = x(delays[idx]);
+        cross.setAttribute("x1", dx); cross.setAttribute("x2", dx); cross.classList.add("on");
+        const top = Math.min(...series.map((s) => y(s.pts[idx].kept_pct)));
+        tip.show(dx, top, `${delays[idx]} ms after the decision`,
+          series.map((s) => ({ color: s.color, value: `${s.pts[idx].kept_pct.toFixed(1)}%`, label: `${s.day} · J ${sgn(s.pts[idx].informedness, 4)}` })));
+      };
+      overlay.addEventListener("pointermove", (ev) => {
+        const px = ev.clientX - root.getBoundingClientRect().left;
+        let best = 0, bd = Infinity;
+        delays.forEach((v, i) => { const dd = Math.abs(x(v) - px); if (dd < bd) { bd = dd; best = i; } });
+        place(best);
+      });
+      overlay.addEventListener("pointerleave", () => { tip.hide(); cross.classList.remove("on"); });
+      overlay.addEventListener("focus", () => place(idx));
+      overlay.addEventListener("blur", () => { tip.hide(); cross.classList.remove("on"); });
+      overlay.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight") { place(idx + 1); ev.preventDefault(); }
+        if (ev.key === "ArrowLeft") { place(idx - 1); ev.preventDefault(); }
+      });
+    });
+  }
+
+  // ---------- 3a. stage shares ----------
+  function stagesChart(fig) {
+    const T = DATA.latency;
+    const names = { ingest: "Ingest", book: "Order book", signal: "Advisory read + policy", risk: "Risk check", order: "Order out" };
+    const col = ["--s1", "--s2", "--s3", "--s4", "--s5"], fcls = ["f1", "f2", "f3", "f4", "f5"];
+    legend(fig, T.stages.map((s, i) => ({ key: "rect", color: col[i], label: `${names[s.stage]} · ${s.share_pct.toFixed(1)}%`,
+      extra: s.mean === "under floor" ? [html("span", "mono", "mean under floor")] : [html("span", "num", `mean ${s.mean}`)] })));
+    table(fig, ["stage", "mean", "p50", "p90", "p99", "p99.9", "share"],
+      T.stages.map((s) => [names[s.stage], s.mean, s.p50, s.p90, s.p99, s.p999, s.share_pct.toFixed(1) + "%"]));
+
+    mount(fig, (plot, W) => {
+      const m = { l: 2, r: 2, t: 8, b: 26 }, bar = 24, H = m.t + bar + m.b;
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Share of mean handler time by stage" }, plot);
+      const x = lin(0, 100, m.l, W - m.r), tip = tipper(plot);
+      let acc = 0;
+      const gap = 2;
+      T.stages.forEach((s, i) => {
+        const x0 = x(acc) + (i ? gap / 2 : 0), x1 = x(acc + s.share_pct) - (i < T.stages.length - 1 ? gap / 2 : 0);
+        acc += s.share_pct;
+        const w = Math.max(1, x1 - x0), yb = m.t;
+        if (i === T.stages.length - 1) {
+          const r = 4;
+          svg("path", { class: fcls[i], d: `M${x0},${yb} H${x1 - r} Q${x1},${yb} ${x1},${yb + r} V${yb + bar - r} Q${x1},${yb + bar} ${x1 - r},${yb + bar} H${x0} Z` }, root);
+        } else {
+          svg("rect", { class: fcls[i], x: x0, y: yb, width: w, height: bar }, root);
+        }
+        const label = `${Math.round(s.share_pct)}%`;
+        if (w > 44) {
+          const t = text(root, x0 + w / 2, yb + bar / 2 + 4, label, "lbl", "middle");
+          t.style.fill = inkFor(cssVar(col[i])); t.style.fontWeight = 600;
+        }
+        hit(root, "rect", { x: x0, y: yb - 6, width: w, height: bar + 12 },
+          (px, py) => tip.show(px, py, names[s.stage], [
+            { color: col[i], value: s.share_pct.toFixed(1) + "%", label: "of mean handler time" },
+            { value: s.mean, label: "mean" }, { value: s.p99, label: "p99" }]),
+          () => tip.hide(), `${names[s.stage]}: ${s.share_pct}% of mean handler time, mean ${s.mean}`);
+      });
+      const ax = svg("g", { class: "ax" }, root);
+      for (const t of [0, 25, 50, 75, 100]) text(ax, x(t), m.t + bar + 18, t + "%", "lbl", t === 0 ? "start" : t === 100 ? "end" : "middle");
+    });
+  }
+
+  // ---------- 3b. saturation sweep ----------
+  function sweepChart(fig) {
+    const T = DATA.latency, S = T.sweep;
+    const series = [
+      { key: "service_p99_ns", name: "service p99", color: "--s1", st: "st1", f: "f1" },
+      { key: "response_p99_ns", name: "response p99", color: "--s2", st: "st2", f: "f2" },
+    ];
+    legend(fig, series.map((s) => ({ key: "line", color: s.color, label: s.name })));
+    table(fig, ["speed", "service p99", "response p99", "late", "synthesised by correction"],
+      S.map((r) => [grp(r.speed) + "×", grp(r.service_p99_ns) + " ns", grp(r.response_p99_ns) + " ns", r.late_pct.toFixed(1) + "%", grp(r.synthesised)]));
+
+    mount(fig, (plot, W) => {
+      const m = { l: 52, r: 18, t: 16, b: 36 }, H = Math.max(240, Math.min(300, W * 0.6));
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Service and response p99 latency against replay speed" }, plot);
+      const x = logs(100, 80000, m.l, W - m.r), y = logs(300, 5e6, H - m.b, m.t);
+      const decade = { 1e3: "1 µs", 1e4: "10 µs", 1e5: "100 µs", 1e6: "1 ms" };
+      yGrid(root, [1e3, 1e4, 1e5, 1e6], y, m.l, W - m.r, (t) => decade[t]);
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b }, root);
+      const xt = W < 420 ? [125, 2000, 64000] : [125, 500, 2000, 8000, 64000];
+      xTicks(root, xt, x, H - m.b, (t) => grp(t) + "×");
+      for (const s of series) {
+        svg("path", { d: S.map((r, i) => `${i ? "L" : "M"}${x(r.speed)},${y(r[s.key])}`).join(" "), fill: "none", class: s.st,
+          "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, root);
+        for (const r of S) {
+          svg("circle", { cx: x(r.speed), cy: y(r[s.key]), r: 6, class: "surf" }, root);
+          svg("circle", { cx: x(r.speed), cy: y(r[s.key]), r: 4, class: s.f }, root);
+        }
+      }
+      const last = S[S.length - 1];
+      text(root, x(last.speed) - 8, y(last.response_p99_ns) - 10, ns(last.response_p99_ns), "lbl strong", "end");
+      text(root, x(last.speed) - 8, y(last.service_p99_ns) - 12, ns(last.service_p99_ns), "lbl strong", "end");
+
+      const tip = tipper(plot);
+      const cross = svg("line", { class: "cross", y1: m.t, y2: H - m.b, x1: 0, x2: 0 }, root);
+      const overlay = svg("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0,
+        "aria-label": "Move across the chart to read latency at each speed" }, root);
+      let idx = 0;
+      const place = (i) => {
+        idx = Math.max(0, Math.min(S.length - 1, i));
+        const r = S[idx], dx = x(r.speed);
+        cross.setAttribute("x1", dx); cross.setAttribute("x2", dx); cross.classList.add("on");
+        tip.show(dx, y(r.response_p99_ns), `${grp(r.speed)}× real time`, [
+          ...series.map((s) => ({ color: s.color, value: ns(r[s.key]), label: s.name })),
+          { value: r.late_pct.toFixed(1) + "%", label: "of trades handled late" }]);
+      };
+      overlay.addEventListener("pointermove", (ev) => {
+        const px = ev.clientX - root.getBoundingClientRect().left;
+        let best = 0, bd = Infinity;
+        S.forEach((r, i) => { const dd = Math.abs(x(r.speed) - px); if (dd < bd) { bd = dd; best = i; } });
+        place(best);
+      });
+      overlay.addEventListener("pointerleave", () => { tip.hide(); cross.classList.remove("on"); });
+      overlay.addEventListener("focus", () => place(idx));
+      overlay.addEventListener("blur", () => { tip.hide(); cross.classList.remove("on"); });
+      overlay.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight") { place(idx + 1); ev.preventDefault(); }
+        if (ev.key === "ArrowLeft") { place(idx - 1); ev.preventDefault(); }
+      });
+    });
+  }
+
+  // ---------- 4. walk-forward ----------
+  function walkforwardChart(fig) {
+    const Wf = DATA.walkforward, F = Wf.folds;
+    legend(fig, [
+      { key: "dot", color: "--s1", label: "test day" },
+      { key: "ring", border: "--s1", label: "label audit failed" },
+      { key: "band", color: "--s1", opacity: 0.18, label: "95% interval of the mean" },
+    ]);
+    table(fig, ["test day", "out of sample", "in sample (counterfactual)", "label audit"],
+      F.map((f) => [f.date, sgn(f.oos, 4), sgn(f.in_sample, 4), f.leaky ? "failed" : "passed"]));
+    const day = (s) => Date.parse(s + "T00:00:00Z");
+
+    mount(fig, (plot, W) => {
+      const m = { l: 46, r: 18, t: 22, b: 36 }, H = Math.max(240, Math.min(300, W * 0.36));
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": `Out-of-sample informedness over ${F.length} test days` }, plot);
+      const t0 = day(F[0].date) - 86400000 * 0.6, t1 = day(F[F.length - 1].date) + 86400000 * 0.6;
+      const x = lin(t0, t1, m.l, W - m.r), y = lin(-0.02, 0.36, H - m.b, m.t);
+      yGrid(root, [0, 0.1, 0.2, 0.3], y, m.l, W - m.r, (t) => (t === 0 ? "0" : sgn(t, 1)));
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, root);
+      svg("rect", { class: "wash1", x: m.l, width: W - m.l - m.r, y: y(Wf.oos.ci_hi), height: y(Wf.oos.ci_lo) - y(Wf.oos.ci_hi) }, root);
+      svg("line", { x1: m.l, x2: W - m.r, y1: y(Wf.oos.mean), y2: y(Wf.oos.mean), stroke: "var(--s1)", "stroke-width": 1.5 }, root);
+      text(root, m.l + 6, y(Wf.oos.ci_hi) - 6, `mean ${sgn(Wf.oos.mean, 4)}`, "lbl strong", "start");
+      const months = ["Jan", "Feb", "Mar"];
+      const tickDays = W < 520 ? ["2024-01-09", "2024-01-23", "2024-02-04"] : ["2024-01-09", "2024-01-16", "2024-01-23", "2024-01-30", "2024-02-04"];
+      xTicks(root, tickDays.map(day), x, H - m.b, (t) => { const d = new Date(t); return `${months[d.getUTCMonth()]} ${d.getUTCDate()}`; });
+      const tip = tipper(plot), g = svg("g", {}, root);
+      for (const f of F) {
+        const cx = x(day(f.date)), cy = y(f.oos);
+        svg("circle", { cx, cy, r: 6, class: "surf" }, g);
+        if (f.leaky) svg("circle", { cx, cy, r: 3.8, class: "surf", stroke: "var(--s1)", "stroke-width": 2 }, g);
+        else svg("circle", { cx, cy, r: 4.5, class: "f1" }, g);
+        hit(g, "circle", { cx, cy, r: 11 },
+          (px, py) => tip.show(px, py, f.date + (f.leaky ? " · label audit failed" : ""), [
+            { color: "--s1", value: sgn(f.oos, 4), label: "out of sample" },
+            { value: sgn(f.in_sample, 4), label: "fitted on the day itself" }]),
+          () => tip.hide(), `${f.date}: out of sample ${sgn(f.oos, 4)}${f.leaky ? ", label audit failed" : ""}`);
+      }
+    });
+  }
+
+  // ---------- 5. subset ----------
+  function subsetChart(fig) {
+    const Sb = DATA.subset, rows = Sb.rows.filter((r) => r.method !== "random"), rnd = Sb.random_row;
+    const lambdas = [...new Set(rows.map((r) => r.lambda))].sort((a, b) => a - b);
+    const series = [
+      { method: "greedy", name: "greedy", color: "--s1", f: "f1", off: -9 },
+      { method: "annealing", name: "simulated annealing (QUBO)", color: "--s2", f: "f2", off: 9 },
+    ];
+    legend(fig, series.map((s) => ({ key: "dot", color: s.color, label: s.name }))
+      .concat([{ key: "band", color: "--muted", opacity: 0.35, label: "random 16, the control" }]));
+    table(fig, ["method", "mean gain", "95% CI over days", "days better"],
+      Sb.rows.map((r) => [r.label, sgn(r.diff, 4), `[${sgn(r.lo, 4)}, ${sgn(r.hi, 4)}]`, `${r.days_better} / ${r.days}`]));
+
+    mount(fig, (plot, W) => {
+      const m = { l: 52, r: 18, t: 18, b: 38 }, H = Math.max(250, Math.min(310, W * 0.42));
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Gain over recency by redundancy weight, with intervals" }, plot);
+      const y = lin(-0.03, 0.09, H - m.b, m.t);
+      const slot = (W - m.l - m.r) / lambdas.length, x = (l) => m.l + slot * (lambdas.indexOf(l) + 0.5);
+      yGrid(root, [-0.02, 0, 0.02, 0.04, 0.06, 0.08], y, m.l, W - m.r, (t) => (t === 0 ? "0" : sgn(t, 2)));
+      svg("rect", { class: "wash-neutral", x: m.l, width: W - m.l - m.r, y: y(rnd.hi), height: y(rnd.lo) - y(rnd.hi) }, root);
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, root);
+      text(root, W - m.r - 4, y(rnd.lo) - 5, "random 16", "lbl", "end");
+      const ax = svg("g", { class: "ax" }, root);
+      for (const l of lambdas) text(ax, x(l), H - m.b + 18, (l === 0 ? "λ = 0" : "" + l), "lbl", "middle");
+      const tip = tipper(plot), g = svg("g", {}, root);
+      for (const s of series) {
+        for (const r of rows.filter((q) => q.method === s.method)) {
+          const cx = x(r.lambda) + s.off;
+          svg("line", { x1: cx, x2: cx, y1: y(r.lo), y2: y(r.hi), stroke: `var(${s.color})`, "stroke-width": 1.5, "stroke-linecap": "round" }, g);
+          svg("circle", { cx, cy: y(r.diff), r: 6, class: "surf" }, g);
+          svg("circle", { cx, cy: y(r.diff), r: 4.5, class: s.f }, g);
+          hit(g, "rect", { x: cx - 10, y: y(r.hi) - 4, width: 20, height: y(r.lo) - y(r.hi) + 8 },
+            (px, py) => tip.show(px, py, `${s.name}, λ = ${r.lambda}`, [
+              { color: s.color, value: sgn(r.diff, 4), label: "mean gain over recency" },
+              { value: `[${sgn(r.lo, 4)}, ${sgn(r.hi, 4)}]`, label: "95% CI" },
+              { value: `${r.days_better} of ${r.days}`, label: "days better" }]),
+            () => tip.hide(), `${s.name}, lambda ${r.lambda}: ${sgn(r.diff, 4)}, interval ${sgn(r.lo, 4)} to ${sgn(r.hi, 4)}`);
+        }
+      }
+      const b = Sb.best_row;
+      text(root, x(b.lambda) + 16, y(b.diff) - 10, sgn(b.diff, 4), "lbl strong", "start");
+    });
+  }
+
+  // ---------- 6. regression ----------
+  function regressionChart(fig) {
+    const R = DATA.regression, rows = R.rows.filter((r) => r.effect_sd != null);
+    legend(fig, [
+      { key: "dot", color: "--critical", label: "gate fires · exit 6" },
+      { key: "ring", border: "--muted", label: "significant, under the effect bar · exit 0" },
+    ]);
+    table(fig, ["injected", "measured shift", "permutation p", "effect", "exit"],
+      R.rows.map((r) => [r.injected_pct + "%", r.shift_pct == null ? "no change point" : sgn(r.shift_pct, 1) + "%",
+        r.p == null ? "—" : r.p.toFixed(4), r.effect_sd == null ? "—" : r.effect_sd.toFixed(1) + " sd", String(r.exit)]));
+
+    mount(fig, (plot, W) => {
+      const m = { l: 44, r: 18, t: 18, b: 38 }, H = Math.max(230, Math.min(290, W * 0.4));
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "Detected effect size against injected slowdown" }, plot);
+      const x = lin(0, 32, m.l, W - m.r), y = lin(0, 15.5, H - m.b, m.t);
+      yGrid(root, [0, 3, 6, 9, 12, 15], y, m.l, W - m.r, (t) => t + " sd");
+      svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, root);
+      svg("line", { x1: m.l, x2: W - m.r, y1: y(3), y2: y(3), stroke: "var(--ink-2)", "stroke-width": 1 }, root);
+      text(root, W - m.r - 4, y(3) - 6, "effect bar, 3 sd", "lbl mid", "end");
+      xTicks(root, W < 420 ? [0, 10, 20, 30] : [0, 5, 10, 15, 20, 25, 30], x, H - m.b, (t) => t + "%");
+      const tip = tipper(plot), g = svg("g", {}, root);
+      for (const r of rows) {
+        const cx = x(r.injected_pct), cy = y(r.effect_sd), fired = r.exit === 6;
+        svg("circle", { cx, cy, r: 6, class: "surf" }, g);
+        if (fired) svg("circle", { cx, cy, r: 4.5, class: "fcrit" }, g);
+        else svg("circle", { cx, cy, r: 3.8, class: "surf", stroke: "var(--muted)", "stroke-width": 2 }, g);
+        hit(g, "circle", { cx, cy, r: 11 },
+          (px, py) => tip.show(px, py, `${r.injected_pct}% slowdown planted`, [
+            { value: r.effect_sd.toFixed(1) + " sd", label: "effect" },
+            { value: r.p.toFixed(4), label: "permutation p" },
+            { value: fired ? "fires" : "quiet", label: `exit ${r.exit}` }]),
+          () => tip.hide(), `${r.injected_pct} percent: effect ${r.effect_sd} sd, p ${r.p}, ${fired ? "gate fires" : "gate quiet"}`);
+      }
+      const f = R.at_first_fire;
+      text(root, x(f.injected_pct) + 10, y(3) + 16, `${f.injected_pct}%: fires`, "lbl strong", "start");
+    });
+  }
+
+  // ---------- refusals ----------
+  function refusals() {
+    const host = document.querySelector(".refusals");
+    const MARK = /(under floor|NOT RESOLVED|BREACHED|\[LEAK\]|exit 5)/g;
+    for (const r of DATA.refusals) {
+      const fig = html("figure", "refusal");
+      const head = html("div", "refusal-head");
+      head.append(html("span", "tool", r.tool));
+      const src = html("span", "source"); src.append(html("code", null, r.source)); head.append(src);
+      const pre = html("pre", "term");
+      r.lines.forEach((line, i) => {
+        let last = 0; line.replace(MARK, (mt, _g, off) => {
+          if (off > last) pre.append(document.createTextNode(line.slice(last, off)));
+          pre.append(html("span", "mark", mt)); last = off + mt.length; return mt;
+        });
+        if (last < line.length) pre.append(document.createTextNode(line.slice(last)));
+        if (i < r.lines.length - 1) pre.append(document.createTextNode("\n"));
+      });
+      fig.append(head, pre, html("p", null, r.why));
+      host.append(fig);
+    }
+  }
+
+  const charts = { scale: scaleChart, lanes: lanesChart, decay: decayChart, stages: stagesChart, sweep: sweepChart,
+    walkforward: walkforwardChart, subset: subsetChart, regression: regressionChart };
+  document.querySelectorAll("figure[data-chart]").forEach((fig) => charts[fig.dataset.chart](fig));
+  refusals();
+
+  // In-segment label ink is chosen against the fill's luminance at draw time,
+  // so a theme flip needs a redraw.
+  const redraw = () => document.querySelectorAll("figure[data-chart]").forEach((f) => f._redraw && f._redraw());
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
+</body>
+</html>

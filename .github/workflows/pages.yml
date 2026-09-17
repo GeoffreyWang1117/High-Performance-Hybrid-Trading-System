@@ -1,0 +1,52 @@
+name: Demo page
+
+# The page is generated from the committed results. Two jobs, deliberately apart:
+#
+#   site-is-current  runs on every push and pull request. It rebuilds the page in
+#                    memory and fails if site/index.html no longer matches -- a
+#                    results file or the template changed and nobody rebuilt it.
+#                    This is the check that would have caught the README table
+#                    citing an overwritten file (see CHANGELOG.md, 2026-09-09).
+#
+#   deploy           publishes site/ to GitHub Pages. It is OFF until you opt in:
+#                    enable Pages (Settings -> Pages -> Source: GitHub Actions),
+#                    then set the repository variable DEPLOY_PAGES to "true".
+#                    Without both, a push to main would fail the deploy.
+
+on:
+  push:
+    branches: ["main", "demo-site"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site-is-current:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the page records the last commit that touched results/
+      - name: The page matches the committed results
+        run: python3 scripts/build_site.py --check
+
+  deploy:
+    needs: site-is-current
+    if: github.ref == 'refs/heads/main' && (vars.DEPLOY_PAGES == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/
+      - id: deployment
+        uses: actions/deploy-pages@v4
