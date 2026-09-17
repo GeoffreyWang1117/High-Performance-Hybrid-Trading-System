@@ -87,6 +87,28 @@ jobs:
           # rewrap of the message must not be able to fail, or pass, this gate.
           tr -s '[:space:]' ' ' < /tmp/fig.log | grep -q "no synthetic fallback"
 
+      - name: GPU analysis refuses to fabricate data
+        # gpu_analysis.py generated BOTH of its inputs when they were missing --
+        # np.random telemetry, and method accuracies typed in to rank the way
+        # this project's hypothesis predicts -- then rendered paper figures and
+        # a LaTeX table from them and exited 0. That was its default invocation.
+        # generate_figures.py lost the same fallback on 2026-08-30; this copy was
+        # missed until 2026-09-16. Run it with no inputs and require the refusal.
+        run: |
+          set +e
+          python3 python/research/gpu_analysis.py 2>&1 | tee /tmp/gpu.log
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" -eq 0 ]; then
+            echo "::error::gpu_analysis.py succeeded with no measured inputs"
+            exit 1
+          fi
+          tr -s '[:space:]' ' ' < /tmp/gpu.log | grep -q "no synthetic fallback"
+          if grep -q "Generating sample" /tmp/gpu.log; then
+            echo "::error::gpu_analysis.py generated sample data"
+            exit 1
+          fi
+
   thread-sanitizer:
     # The advisory slot is lock-free and single-writer/multi-reader. Its first
     # implementation was a seqlock that tore 414 times in 2.8M reads, so this

@@ -186,6 +186,20 @@ else
       refused "$GATE_EXIT" "$GATE_OUT" "no synthetic fallback"
 fi
 
+# gpu_analysis.py used to invent both of its inputs when run with none, which
+# was its default invocation. Same skip rule as above when it cannot import.
+GATE_OUT=$(python3 python/research/gpu_analysis.py 2>&1)
+GATE_EXIT=$?
+if printf '%s' "$GATE_OUT" | grep -q 'ModuleNotFoundError'; then
+  printf '  \033[33mskip\033[0m gpu_analysis.py refuses to fabricate data -- cannot verify on this host: %s\n' \
+      "$(printf '%s' "$GATE_OUT" | grep -o "No module named '[^']*'" | head -1)"
+elif printf '%s' "$GATE_OUT" | grep -q 'Generating sample'; then
+  check "gpu_analysis.py refuses to fabricate data" false
+else
+  check "gpu_analysis.py refuses to fabricate data" \
+      refused "$GATE_EXIT" "$GATE_OUT" "no synthetic fallback"
+fi
+
 # timeout -k: if this gate ever regresses and the engine STARTS, it enters an
 # event loop that catches SIGTERM without exiting, and a plain timeout would hang
 # this script forever. The -k escalates to SIGKILL, and the gate then fails.

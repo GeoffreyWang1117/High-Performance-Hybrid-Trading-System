@@ -242,48 +242,28 @@ def fig4_contamination_breakdown(df: pd.DataFrame):
 
 
 def fig5_ablation_study():
-    """Figure 5: Ablation study results."""
-    # Sample ablation data
-    ablations = {
-        'Full': 0.85,
-        '-Temporal': 0.78,
-        '-Provenance': 0.80,
-        '-Forgetting': 0.82,
-        '-Conflict': 0.81,
-        '-CrossAgent': 0.83,
-        'Minimal': 0.72,
-    }
+    """Figure 5: ablation study. Refuses, because there is nothing measured to plot.
 
-    fig, ax = plt.subplots(figsize=(8, 5))
+    This function used to draw a publication-ready bar chart from a dictionary
+    typed into its body -- Full 85%, -Temporal 78%, -Provenance 80%, and so on --
+    and generate_all_figures() called it on every run that found real results.
+    Those numbers were never measured. They also contradicted the measurement:
+    titans_experiment reports `no_temporal` as INERT, identical to the full
+    system, while this figure drew it as the single largest drop.
 
-    names = list(ablations.keys())
-    values = [v * 100 for v in ablations.values()]
-    colors = ['#2ecc71' if n == 'Full' else '#e74c3c' if n == 'Minimal' else '#3498db' for n in names]
+    It survived the 2026-08-30 rebuild that removed the np.random fallback from
+    load_results(), because that refusal only fires when no results exist at all,
+    and this function never looked at the results. No figure it drew was ever
+    committed. Found by audit on 2026-09-16.
 
-    bars = ax.barh(names, values, color=colors)
-    ax.set_xlabel('Accuracy (%)')
-    ax.set_title('Ablation Study: Component Contributions')
-    ax.set_xlim(65, 90)
-
-    # Add value labels
-    for bar, val in zip(bars, values):
-        ax.text(val + 0.5, bar.get_y() + bar.get_height()/2,
-               f'{val:.1f}%', va='center', fontsize=9)
-
-    # Add delta annotations
-    full_val = ablations['Full'] * 100
-    for i, (name, val) in enumerate(ablations.items()):
-        if name not in ['Full', 'Minimal']:
-            delta = (val - ablations['Full']) * 100
-            ax.annotate(f'Δ={delta:.1f}%',
-                       xy=(val * 100 - 2, i),
-                       fontsize=8, color='#c0392b')
-
-    plt.tight_layout()
-    plt.savefig(OUTPUT_DIR / 'fig5_ablation_study.pdf')
-    plt.savefig(OUTPUT_DIR / 'fig5_ablation_study.png')
-    plt.close()
-    print("Generated: fig5_ablation_study")
+    It refuses rather than being rewritten because there is still no input:
+    titans_experiment prints its ablation table to stdout and writes no file.
+    Plot from a results file once one exists.
+    """
+    print("Skipped: fig5_ablation_study -- no measured ablation results exist on disk.\n"
+          "  titans_experiment prints its ablation table to stdout and writes no file.\n"
+          "  This figure used to be drawn from constants typed into the script; there is\n"
+          "  deliberately no synthetic fallback, so it is refused instead.")
 
 
 def fig6_latency_comparison(df: pd.DataFrame):

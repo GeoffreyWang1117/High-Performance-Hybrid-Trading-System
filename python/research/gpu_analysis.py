@@ -13,6 +13,7 @@ import seaborn as sns
 from pathlib import Path
 from typing import Optional, List
 import argparse
+import sys
 
 # Paper-quality settings
 plt.rcParams.update({
@@ -247,53 +248,41 @@ def main():
     print("GPU Metrics Analysis")
     print("=" * 50)
 
-    # Load data
-    gpu_df = None
-    results_df = None
+    # Load data. Both inputs are required, and there is deliberately no
+    # synthetic fallback for either.
+    #
+    # This used to generate BOTH when they were missing, which was the default
+    # invocation: GPU telemetry from np.random, and method accuracies from a
+    # dictionary with noise added -- VersionedContext 0.85, TimeFilter 0.78,
+    # FixedWindow 0.76, NoHistory 0.72, FullHistory 0.68. That is this project's
+    # hypothesis typed in as data, ranked the way the hypothesis predicts, then
+    # rendered as paper figures and a LaTeX table. It printed "Generating sample
+    # results data..." and exited 0.
+    #
+    # generate_figures.py lost the same fallback on 2026-08-30 and its commit
+    # called it the single most dangerous thing in the repository's history.
+    # This copy was missed; no figure or table it produced was ever committed.
+    # Found by audit on 2026-09-16.
+    missing = []
+    if not (args.gpu_metrics and Path(args.gpu_metrics).exists()):
+        missing.append("--gpu-metrics CSV (written by GPUMetricsLogger, "
+                       "include/titans/core/gpu_monitor.hpp)")
+    if not (args.results and Path(args.results).exists()):
+        missing.append("--results CSV (experiment results with method, "
+                       "event_count, accuracy, avg_latency_ms, gpu_memory_gb)")
+    if missing:
+        print("\nERROR: nothing measured to plot. Missing:", file=sys.stderr)
+        for m in missing:
+            print(f"  - {m}", file=sys.stderr)
+        print("\nFigures are generated only from measured runs. There is "
+              "deliberately no synthetic fallback: a figure that cannot be traced "
+              "to a run is worse than no figure.", file=sys.stderr)
+        raise SystemExit(2)
 
-    if args.gpu_metrics and Path(args.gpu_metrics).exists():
-        gpu_df = load_gpu_metrics(args.gpu_metrics)
-        print(f"Loaded GPU metrics: {len(gpu_df)} samples")
-    else:
-        # Generate sample data
-        print("Generating sample GPU data...")
-        np.random.seed(42)
-        n_samples = 600
-        gpu_df = pd.DataFrame({
-            'timestamp_ms': np.arange(n_samples) * 1000,
-            'gpu_id': [0] * n_samples,
-            'utilization': 40 + np.random.randn(n_samples) * 15 + 20 * np.sin(np.arange(n_samples) / 50),
-            'memory_used_gb': 8 + np.random.randn(n_samples) * 0.5,
-            'memory_total_gb': [24.0] * n_samples,
-            'temperature_c': 55 + np.random.randn(n_samples) * 3,
-            'power_w': 150 + np.random.randn(n_samples) * 20,
-            'pstate': ['P0'] * n_samples
-        })
-        gpu_df['timestamp_s'] = gpu_df['timestamp_ms'] / 1000
-
-    if args.results and Path(args.results).exists():
-        results_df = pd.read_csv(args.results)
-        print(f"Loaded results: {len(results_df)} experiments")
-    else:
-        # Generate sample results
-        print("Generating sample results data...")
-        methods = ['NoHistory', 'FullHistory', 'FixedWindow', 'TimeFilter', 'VersionedContext']
-        event_counts = [1000, 5000, 10000]
-
-        data = []
-        for method in methods:
-            for events in event_counts:
-                base_acc = {'NoHistory': 0.72, 'FullHistory': 0.68, 'FixedWindow': 0.76,
-                           'TimeFilter': 0.78, 'VersionedContext': 0.85}[method]
-                for seed in range(5):
-                    data.append({
-                        'method': method,
-                        'event_count': events,
-                        'accuracy': base_acc + np.random.randn() * 0.02,
-                        'avg_latency_ms': 50 + events / 100 + np.random.randn() * 5,
-                        'gpu_memory_gb': 8 + events / 5000 + np.random.randn() * 0.2
-                    })
-        results_df = pd.DataFrame(data)
+    gpu_df = load_gpu_metrics(args.gpu_metrics)
+    print(f"Loaded GPU metrics: {len(gpu_df)} samples")
+    results_df = pd.read_csv(args.results)
+    print(f"Loaded results: {len(results_df)} experiments")
 
     print("\nGenerating figures...")
 
