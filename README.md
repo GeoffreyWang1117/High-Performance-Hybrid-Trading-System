@@ -621,11 +621,15 @@ The fourth is the answer, and it took an instrument to see:
 
 ```
 DELIVERED vs IDEAL decision, trade by trade
-  ideal sizes down 3320, lane sizes down 3211
+  ideal sizes down 3320, lane sizes down 3103
   both size down          1332  (40.1% of ideal's actions survived delivery)
   ideal only, lane no     1988  the lane missed these
-  lane only, ideal no     1879  the lane acted where it should not
+  lane only, ideal no     1771  the lane acted where it should not
 ```
+
+*Transcribed from `results/lanes/advisory_decision_2024-01-15.txt`, which reports
+the fifth of five runs. An earlier version of this block showed 3211 and 1879,
+copied from a different run; the agreement figure, 40.1%, is the same in both.*
 
 Nearly the right number of actions, barely 40% on the right trades. A
 threshold *crossing* is only correct at the instant it is taken; the median

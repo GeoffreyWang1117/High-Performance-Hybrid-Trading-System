@@ -39,11 +39,15 @@ nothing, which is only possible if age was not the mechanism.
 compares them to what was actually delivered, trade by trade:
 
 ```
-  ideal sizes down 3320, lane sizes down 3211
+  ideal sizes down 3320, lane sizes down 3103
   both size down          1332  (40.1% of ideal's actions survived delivery)
   ideal only, lane no     1988  the lane missed these
-  lane only, ideal no     1879  the lane acted where it should not
+  lane only, ideal no     1771  the lane acted where it should not
 ```
+
+*Transcribed from `results/lanes/advisory_decision_2024-01-15.txt`, which reports
+the fifth of five runs. An earlier version of this block showed 3211 and 1879,
+copied from a different run; the agreement figure, 40.1%, is the same in both.*
 
 Nearly the right *number* of actions, on the wrong *trades*.
 
@@ -147,7 +151,8 @@ the mistake that framing exists to prevent.
 - The lane recovers 89.8% of the reference's actions, not 100%. The residual is
   the remaining ~3-trade delay on the parameter's *first* availability and the
   window the fast lane rebuilds from scratch.
-- The lane acts more often than the reference (5254 vs 3320) because the two
+- The lane acts more often than the reference (5530 vs 3320 in the committed
+  run; an earlier version of this line said 5254, from a different run) because the two
   calibrate their thresholds on different subsamples — per-publish against
   per-trade. The agreement rate and the decision-vs-parameter comparison are
   unaffected, but the informedness *levels* of lane and reference are not

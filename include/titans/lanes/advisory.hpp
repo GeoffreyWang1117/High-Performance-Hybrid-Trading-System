@@ -132,8 +132,8 @@ struct Advisory {
      *
      * The alternative to shipping a decision. Measurement forced this field
      * into existence: a lane shipping decisions fired at nearly the right rate
-     * (3211 actions against an ideal 3320) and agreed with the ideal on only
-     * 49.1% of them, because a threshold-crossing decision is only correct at
+     * (3103 actions against an ideal 3320) and put only 40.1% of the ideal's
+     * actions on the right trades, because a threshold-crossing decision is only correct at
      * the instant it is taken. Three trades of delay -- the median here -- moves
      * it onto the wrong trades, and no expiry rule or freshness gate can
      * realign it, which is why neither helped.
