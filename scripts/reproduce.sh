@@ -154,14 +154,45 @@ stage "Honesty gates (these MUST fail)"
 # Each of these represents a way the repository used to produce numbers from
 # nothing. They are asserted to fail, so a regression that restores the silent
 # fallback shows up here.
-"$BUILD_DIR"/titans_llm_experiment --backend vllm --port 59999 >/dev/null 2>&1
-check "titans_llm_experiment refuses to run with no backend" test $? -ne 0
+#
+# A non-zero exit is NOT enough, and these gates used to accept one. Anything
+# can exit non-zero -- a missing Python module, a crash, a typo -- and each of
+# those passed a gate named "refuses to fabricate data" without the refusal ever
+# running. On this project's own workstation the figure gate was green for weeks
+# on a ModuleNotFoundError. So each gate now requires the refusal's own words,
+# matched with whitespace collapsed so a rewrap of the message cannot fail it.
+# CI makes the same check; it was red for the opposite reason, grepping a
+# wrapped message line by line (see .github/workflows/ci.yml).
+refused() {
+  # refused <exit code> <captured output> <phrase>
+  [ "$1" -ne 0 ] && printf '%s' "$2" | tr -s '[:space:]' ' ' | grep -qF "$3"
+}
 
-python3 python/research/generate_figures.py --results /nonexistent >/dev/null 2>&1
-check "generate_figures.py refuses to fabricate data" test $? -ne 0
+GATE_OUT=$("$BUILD_DIR"/titans_llm_experiment --backend vllm --port 59999 2>&1)
+GATE_EXIT=$?
+check "titans_llm_experiment refuses to run with no backend" \
+    refused "$GATE_EXIT" "$GATE_OUT" "will not fall back to a stand-in"
 
-"$BUILD_DIR"/titans_engine --config /nonexistent.json >/dev/null 2>&1
-check "titans_engine refuses an unreadable --config" test $? -ne 0
+GATE_OUT=$(python3 python/research/generate_figures.py --results /nonexistent 2>&1)
+GATE_EXIT=$?
+if printf '%s' "$GATE_OUT" | grep -q 'ModuleNotFoundError'; then
+  # Cannot run the script, so cannot say whether it refuses. Reported, and
+  # counted as neither a pass nor a failure: printing "ok" here is exactly the
+  # defect this block was rewritten to remove.
+  printf '  \033[33mskip\033[0m generate_figures.py refuses to fabricate data -- cannot verify on this host: %s\n' \
+      "$(printf '%s' "$GATE_OUT" | grep -o "No module named '[^']*'" | head -1)"
+else
+  check "generate_figures.py refuses to fabricate data" \
+      refused "$GATE_EXIT" "$GATE_OUT" "no synthetic fallback"
+fi
+
+# timeout -k: if this gate ever regresses and the engine STARTS, it enters an
+# event loop that catches SIGTERM without exiting, and a plain timeout would hang
+# this script forever. The -k escalates to SIGKILL, and the gate then fails.
+GATE_OUT=$(timeout -k 2 30 "$BUILD_DIR"/titans_engine --config /nonexistent.json 2>&1)
+GATE_EXIT=$?
+check "titans_engine refuses an unreadable --config" \
+    refused "$GATE_EXIT" "$GATE_OUT" "Refusing to start with an unusable --config file."
 
 # ---------------------------------------------------------------------------
 if [ "$WITH_DATA" -eq 1 ]; then

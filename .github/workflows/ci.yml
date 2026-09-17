@@ -57,7 +57,14 @@ jobs:
             echo "::error::llm experiment exited 0 with no backend reachable"
             exit 1
           fi
-          echo "$out" | grep -q "will not fall back to a stand-in" || {
+          # Match the message with whitespace collapsed. The program wraps it
+          # at 64 columns, so "will not fall back to a" and "stand-in" land on
+          # different lines, and grep is line-based. The first version of this
+          # step grepped the raw output, never matched once, and turned this job
+          # red on every commit from 2026-08-30 to 2026-09-16 -- while the binary
+          # was refusing correctly the whole time. Because the job stops at its
+          # first failure, the figure-generation gate below never ran either.
+          echo "$out" | tr -s '[:space:]' ' ' | grep -q "will not fall back to a stand-in" || {
             echo "::error::refusal message changed; check the fallback path"
             exit 1
           }
@@ -76,7 +83,9 @@ jobs:
             echo "::error::figure generation succeeded with no results present"
             exit 1
           fi
-          grep -q "no synthetic fallback" /tmp/fig.log
+          # Whitespace-collapsed for the same reason as the step above: a
+          # rewrap of the message must not be able to fail, or pass, this gate.
+          tr -s '[:space:]' ' ' < /tmp/fig.log | grep -q "no synthetic fallback"
 
   thread-sanitizer:
     # The advisory slot is lock-free and single-writer/multi-reader. Its first
