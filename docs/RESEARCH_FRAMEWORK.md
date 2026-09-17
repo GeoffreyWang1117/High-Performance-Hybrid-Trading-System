@@ -180,11 +180,27 @@ design and writes every raw response to the results file:
 
 ### Generate Paper Figures
 ```bash
-python python/research/generate_figures.py --results results
+python python/research/generate_figures.py --results <dir of contamination results>
 ```
 Fails with exit 2 when the results directory is empty. There is deliberately no
 synthetic fallback; the previous version drew `np.random` data around
 hand-picked accuracies and rendered publication-ready figures from it.
+
+**Status, checked 2026-09-16 — this does not currently produce figures.**
+
+- Pointed at the repository's own `results/`, it exits 1 with
+  `KeyError: 'method_name'`. The loader globs *every* JSON under the directory —
+  benchmark runs, walk-forward folds, subset selection — into one DataFrame, and
+  only contamination results have that column. Point it at a directory holding
+  contamination results alone.
+- `fig5_ablation_study` refuses. It used to draw its bars from a dictionary
+  typed into the script, and those numbers contradicted the measured ablation
+  (`no_temporal` is INERT, not the largest drop). Nothing writes ablation
+  results to disk, so there is nothing for it to plot.
+- `python/research/gpu_analysis.py` refuses without both `--gpu-metrics` and
+  `--results`. Run with no arguments it used to invent both, ranking the context
+  strategies the way this project's hypothesis predicts. No figure from either
+  script was ever committed.
 
 ## What the stand-in can and cannot support
 
@@ -248,25 +264,21 @@ Further caveats:
 
 ## Output Artifacts
 
-```
-experiments/
-├── baseline_comparison/
-│   ├── all_results.jsonl
-│   └── summary.csv
-├── sensitivity_analysis/
-├── ablation_study/
-└── index.csv
+What each tool actually writes. Checked against the code on 2026-09-16; an
+earlier version of this section described a directory tree that no run had ever
+produced.
 
-figures/
-├── fig1_accuracy_comparison.pdf
-├── fig2_sensitivity_curve.pdf
-├── fig3_accuracy_delta_heatmap.pdf
-├── fig4_contamination_breakdown.pdf
-├── fig5_ablation_study.pdf
-├── fig6_latency_comparison.pdf
-├── table1_main_results.tex
-└── *.png (raster versions)
-```
+| Tool | Writes | Committed examples |
+|---|---|---|
+| `titans_experiment` | **Nothing.** Prints the comparison and the ablation table (with `INERT` rows) to stdout | — |
+| `titans_config_experiment config/experiment.json` | `experiments/<batch_id>/all_results.jsonl`, `summary.csv`, and an appended `experiments/index.csv` (via `ExperimentStore`) | none; `experiments/` does not exist in the checkout |
+| `titans_llm_experiment --out DIR` | `DIR/llm_<model>_seed<N>_n<events>.json`, one file per run, **every raw model response included** at `arms[].trials[].raw` | `results/llm/` (two runs; both models were degenerate) |
+| `generate_figures.py` | `figures/fig{1,2,3,4,6}_*.{pdf,png}` and `table1_main_results.tex` — see the status note above | none; `figures/` is empty |
+| `gpu_analysis.py` | `figures/` GPU plots and `gpu_summary.tex`, from measured inputs only | none |
+
+The committed results that current claims rest on are **not** from this
+framework. They are under `results/{lanes,walkforward,latency,regression,context,subset}/`;
+see `PROJECT_ENGINEERING_GUIDE.md` §27 for which document cites which file.
 
 ## Hardware Requirements
 

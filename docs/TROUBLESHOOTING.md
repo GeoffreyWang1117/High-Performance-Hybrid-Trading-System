@@ -1,18 +1,42 @@
 # Titans Troubleshooting Guide
 
-## Quick Diagnostics
+Most of this file predates the fast/slow lane rebuild and is about the LLM
+research framework. **Start with the section below**, which covers the tools
+every current result comes from. The full failure-mode catalogue, with exit
+codes, is `PROJECT_ENGINEERING_GUIDE.md` §15.
 
-Run the built-in diagnostics:
+## Start here: the current tools
+
+Diagnose in this order. Each step invalidates everything after it.
 
 ```bash
-# Check LLM backends
-./titans_llm_experiment
+./build/tests/titans_tests     # 1. expect "Passed: 20, Failed: 0"
+./build/titans_benchmark       # 2. must exit 0, or no timing on this host means anything
+```
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `titans_benchmark` exits non-zero | The harness failed its own calibration: no invariant TSC, a virtualised clocksource, or a non-x86-64 host | `grep -o 'constant_tsc\|nonstop_tsc' /proc/cpuinfo \| sort -u` must print both; `cat /sys/devices/system/clocksource/clocksource0/current_clocksource` should be `tsc` |
+| `ctest` takes ~11 minutes | GoogleTest is installed, and `gtest_discover_tests` turns the suite's own stdout into 234 test entries that each re-run everything | Run `./build/tests/titans_tests` directly |
+| `titans_dataset` exits 1 on a day you expected to pass | Almost always `--max-rows`. The drift correction is a sample mean, so a prefix leaks: aggressor-side AUC 0.5012 on a full day, 0.6979 on 20k rows | Audit the whole session. If a full session still fails, it genuinely leaks; 3 of the 28 committed days do |
+| `titans_walkforward` exits 3 | A fold's training data reaches past its test day's first trade. Duplicate or overlapping days | Do not reorder arguments to "fix" it; days are sorted by timestamp on purpose. Remove the overlapping file |
+| `titans_walkforward` exits 4 | The policy took the same action on every trade | Usually an empty calibrator (threshold 0) or an extreme `--quantile` |
+| `titans_lanes --advisory decision` exits **0** | This is the failure. Shipping a decision must breach its freshness SLO (exit 5) | The freshness contract stopped being enforced; see `lanes/freshness.hpp` |
+| `titans_regression` exits 6 on a series you just built | Probably the host: 20 back-to-back runs on a busy machine contain real level shifts | Gate against the committed baseline in `results/benchmark_history/local/` |
+| `titans_context_cost` exits 4 | The serving stack truncated the prompt silently | Raise `--num-ctx` or lower `--contexts` |
+| `titans_context_cost` or `titans_llm_experiment` exits 3 | The model answered the same thing regardless of input | Do not read the deltas. Use a more capable model |
+| `timeout N ./build/titans_engine` never returns | The engine catches SIGTERM and does not exit | `timeout -k 2 N`, or `pkill -KILL -f titans_engine` |
+| `git status` shows modified files under `results/` after `reproduce.sh` | `--with-data` and `--with-walkforward` still rewrite two tracked artifacts | Check the diff before committing; see `PROJECT_ENGINEERING_GUIDE.md` §21 |
+| `reproduce.sh` prints `skip` for the figure gate | `generate_figures.py` cannot import on this host (usually `seaborn`) | Install it, or accept that this host cannot verify that refusal |
+
+## Quick Diagnostics (LLM framework)
+
+```bash
+# Check LLM backends -- this REFUSES and exits 1 when none is reachable
+./build/titans_llm_experiment --backend vllm --port 8000
 
 # Check GPU availability
 nvidia-smi
-
-# Check system resources
-htop
 ```
 
 ---
@@ -177,15 +201,15 @@ Failed to parse JSON response
 
 **Solutions:**
 
-1. Enable debug logging:
-```cpp
-Logger::instance().set_level(LogLevel::Debug);
+1. Read the raw response. `titans_llm_experiment` stores every one in its
+   results JSON:
+```bash
+python3 -c "import json,sys; d=json.load(open(sys.argv[1])); \
+  [print(t['parse_ok'], t['raw'][:200]) for t in d['arms'][0]['trials'][:5]]" \
+  results/llm/<your run>.json
 ```
-
-2. Check raw response:
-```cpp
-LOG_DEBUG(LogCategory::LLM, "Raw response: " + response.body);
-```
+   There is no log level to raise: `core/debug.hpp`'s `Logger` is not wired into
+   any binary.
 
 3. Request JSON format:
 ```cpp
@@ -289,19 +313,11 @@ export LD_LIBRARY_PATH=/usr/local/cuda/lib64:$LD_LIBRARY_PATH
 - High contamination delta
 
 **Diagnosis:**
-```cpp
-// Enable detailed logging
-Logger::instance().set_level(LogLevel::Debug);
-
-// Check individual predictions
-for (const auto& out : outputs) {
-    LOG_DEBUG(LogCategory::Experiment,
-        "Task: " + out.task_id +
-        " Pred: " + out.predicted_class +
-        " GT: " + out.ground_truth_class +
-        " Correct: " + std::to_string(out.is_correct));
-}
-```
+Every trial is already in the results JSON, prediction and truth side by side
+(`arms[].trials[]` carries `truth`, `pred`, `confidence`, `parse_ok`, `raw`).
+Check `majority_share` on each arm first: at or above 0.95 the model is
+answering the same thing regardless of input, and **no delta is interpretable**.
+Two models have already failed exactly this way; see `results/llm/`.
 
 **Solutions:**
 
@@ -441,8 +457,12 @@ LocalDistributedRunner runner(8);  // More workers
 - OOM errors
 
 **Diagnosis:**
-```cpp
-MemoryTracker::instance().print_report();
+Use the AddressSanitizer build CI runs; `core/debug.hpp`'s `MemoryTracker` is
+not wired into any binary.
+```bash
+cmake -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DTITANS_ENABLE_CUDA=OFF \
+      -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1"
+cmake --build build-asan -j"$(nproc)" && ./build-asan/tests/titans_tests
 ```
 
 **Solutions:**
@@ -573,10 +593,10 @@ dos2unix data/file.csv
 
 ## Getting Help
 
-1. **Enable verbose logging:**
-```cpp
-Logger::instance().set_level(LogLevel::Trace);
-Logger::instance().set_file("debug.log");
+1. **Capture the tool's own output and exit code.** There is no log file; each
+   tool reports to stdout, and its exit code is semantic.
+```bash
+./build/<tool> <args> > run.txt 2>&1; echo "exit $?" >> run.txt
 ```
 
 2. **Collect system info:**
@@ -597,8 +617,6 @@ int main() {
 }
 ```
 
-4. **Check the logs:**
-```bash
-cat debug.log | grep ERROR
-cat debug.log | grep -A5 "Assertion failed"
-```
+4. **Open an issue** using the template that fits. If a number in a document
+   disagrees with a file under `results/`, use the *result discrepancy* template:
+   that is the class of defect this repository has shipped most often.

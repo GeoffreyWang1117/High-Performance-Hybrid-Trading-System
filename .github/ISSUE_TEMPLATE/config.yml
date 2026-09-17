@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Engineering guide
+    url: https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System/blob/main/PROJECT_ENGINEERING_GUIDE.md
+    about: How the system works, what every exit code means, and what each change invalidates.
+  - name: Troubleshooting
+    url: https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System/blob/main/docs/TROUBLESHOOTING.md
+    about: Known failure modes for the current tools, before you open an issue.

@@ -1,0 +1,185 @@
+# Changelog
+
+There are no releases or version tags; `main` is the only supported line. Entries
+are grouped by the phase of work they belong to, newest first, and each names the
+commit it came from so the full account is one `git show` away.
+
+Where a change produced a measurement, the number is given with the file it came
+from. Where a change found that something did not work, that is recorded too.
+
+---
+
+## Unreleased — 2026-09-16: CI was red for eleven commits, and two figure scripts still fabricated
+
+### Fixed
+- **CI's `build-and-test` job had never passed since the honesty rebuild.** The
+  step asserting that `titans_llm_experiment` refuses to run without a backend
+  grepped for a phrase that the program wraps across two lines, so it never
+  matched once, while the binary refused correctly the whole time. Because the
+  job stops at its first failure, the next gate, figure generation refusing to
+  fabricate, never ran in CI either. Both greps now collapse whitespace, and
+  both were checked against output that does not refuse. (`76cddb6`)
+- **The local honesty gates in `scripts/reproduce.sh` accepted any non-zero
+  exit.** On a host without `seaborn`, "generate_figures.py refuses to fabricate
+  data" passed on a `ModuleNotFoundError`. Each gate now requires the refusal's
+  own words, and prints `skip` rather than `ok` when the script cannot run.
+  (`76cddb6`)
+- **`python/research/gpu_analysis.py`, run with no arguments, invented both of
+  its inputs**: GPU telemetry from `np.random`, and method accuracies typed in to
+  rank the context strategies the way this project's hypothesis predicts. It
+  rendered paper figures and a LaTeX table and exited 0. It now refuses, naming
+  each missing input, and is a gated refusal in CI. (`1fa904d`)
+- **`generate_figures.py::fig5_ablation_study` drew its bars from a dictionary**,
+  and its numbers contradicted the measured ablation (`no_temporal` is INERT, not
+  the largest drop). It now refuses. No figure from either script was ever
+  committed. (`1fa904d`)
+
+### Changed
+- `docs/API_REFERENCE.md`: added sections for `lanes/freshness.hpp`,
+  `lanes/flow_policy.hpp`, `bench/histogram.hpp`, `bench/stage_trace.hpp`, all of
+  `eval/`, and `opt/qubo.hpp`; brought `Advisory` and the dataset API up to date;
+  fixed a duplicated section number and a table of contents that stopped at 10.
+  Every identifier in the new sections was checked against the headers.
+- `docs/TROUBLESHOOTING.md`, `docs/DEBUGGING_GUIDE.md`: both documented
+  `core/debug.hpp`'s logger and memory tracker as the way to debug, and no binary
+  includes that header. Both now say so and point to what actually works.
+- `docs/RESEARCH_FRAMEWORK.md`: its output-artifacts section described a directory
+  tree no run had produced. Replaced with what each tool actually writes, and a
+  measured note that `generate_figures.py` currently fails with `KeyError` on the
+  repository's own `results/`.
+- `docs/ARCHITECTURE.md`: component map said 15 test modules; there are 20.
+- `python/data/fetch_binance.py`: claimed Binance keeps daily archives "only for
+  roughly the last few months". The 2024 files were still served on 2026-09-16,
+  with checksums matching the committed manifests.
+
+### Added
+- `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CITATION.cff`, a pull request
+  template, and issue templates for bugs and for **result discrepancies**, which
+  are the defect this repository has shipped most often.
+
+---
+
+## 2026-09-09 — An audit against itself
+
+### Added
+- `PROJECT_ENGINEERING_GUIDE.md`: a full engineering handoff built by reading the
+  code, scripts, tests, CI and artifacts, with an evidence tag on every
+  non-obvious claim. (`990fdd3`)
+- `scripts/check_readme_table.py`, run in `reproduce.sh` and CI: asserts the
+  README's latency table still matches the artifact it names. (`4b80b42`)
+
+### Fixed
+- **The README's latency table cited a file that no longer contained it.**
+  `scripts/reproduce.sh` wrote its benchmark run to a date-derived path under
+  `results/`, and on the day the script was introduced (`f5e59b4`) that path was
+  the committed file the table came from. Recovered from `24dc066` as
+  `results/benchmark_GW-X570-Taichi_20260830_readme.json`; the stage now writes to
+  `/tmp`. (`4b80b42`)
+- **`docs/SUBSET.md` claimed a fix its tool did not contain.** The warm-start
+  verdict compared energies near −1023.7 against an absolute `1e-9`, and printed
+  "Warm starting found WORSE optima" with an invented mechanism, over a difference
+  in the seventh significant figure. Now a paired bootstrap interval over 2000
+  windows: `NOT RESOLVED`, warm lower on 988 of 2000. Regenerating the 28-day
+  artifact changed only those lines and the timings. (`4b80b42`)
+
+---
+
+## 2026-09-06 to 2026-09-08 — ROADMAP P0 through P5
+
+Six items, each ordered by what a measurement in this repository demanded. Four
+of the six found their own prescription wrong; each document keeps the original
+text above the measurement.
+
+- **P5, subset selection** (`7aea82f`). Selection beats taking the most recent
+  trades by +0.0576 [+0.0323, +0.0827] informedness over 28 days, better on 21,
+  surviving deflation for 11 methods. The QUBO's redundancy term is not why: λ = 0,
+  a sort by size, is the best method, and raising λ costs 28% of the effect. The
+  first draft said the opposite, written from one day. `docs/SUBSET.md`,
+  `results/subset/`.
+- **P4, context length** (`2adf1d4`). Half a decision's value is gone at 250 ms of
+  delay. llama3.1:8b on an RTX 3090 was not measurably better with 128× more
+  context, and was measurably worse once scored at delivery: −0.2970 at 512
+  trades. The 383 ms non-prefill floor alone exceeds the half-life.
+  `docs/CONTEXT_COST.md`, `results/context/`.
+- **P3, fold boundary and trial counting** (`6c832e2`). An embargo of up to 6 h
+  moves out-of-sample informedness by +0.0006. Trial counts are now derived from
+  what the tool ran, and best results are deflated. `docs/SELECTION.md`.
+- **P2, regression gate** (`16c2878`). E-Divisive change points with a second,
+  effect-size bar; a planted 6% slowdown fires and 5% does not. The harness's own
+  repetition spread turned out to be the wrong noise model, and six of nine
+  benchmark metrics are bimodal across processes. `docs/REGRESSION.md`,
+  `results/regression/`.
+- **P1, tick to trade** (`c91abd1`). Five real stages with a boundary-stamp
+  instrument whose cost is measured and printed. Service p99 1100.9 ns; response
+  p99 78.9 µs, 72× larger. Coordinated-omission correction recovers under 2% of
+  that gap. `docs/LATENCY.md`, `results/latency/`.
+- **P0, freshness** (`79aa674`). Gating on advisory age changed nothing at any
+  setting. The cause was misalignment: the slow lane shipped decisions that were
+  right three trades earlier. Shipping the calibrated threshold instead moved
+  agreement with the ideal from 40.1% to 89.8% and informedness from an
+  unresolved −0.0102 to +0.2426. `docs/FRESHNESS.md`, `results/lanes/`.
+- `docs/ROADMAP.md`, ordered by measurement (`3593d74`).
+- **Walk-forward over 28 days** (`ab95c55`). Out-of-sample informedness +0.1676
+  [+0.1385, +0.1966] across 27 folds, with the in-sample counterfactual reported
+  beside it. Three of 28 days fail the label audit, and it is not known why.
+  `results/walkforward/`.
+- `docs/RELATED_WORK.md`: what here is new and what is not (`e959306`).
+
+---
+
+## 2026-08-30 — The honesty rebuild
+
+Seventeen commits in one day, each removing a way the project had produced numbers
+it could not defend.
+
+- **Measurement** (`24dc066`). Benchmarks bracketed sub-nanosecond operations
+  with a ~40 ns clock read and reported an SPSC push as cheaper than the clock
+  used to time it. Rebuilt on `rdtsc` with a measured noise floor, amortized mode
+  that refuses percentiles, and a machine fingerprint listing what was not
+  controlled.
+- **The lane boundary** (`2921699`). The project claimed to combine low-latency
+  execution with LLM analytics and had no boundary between them. Added
+  `AdvisorySlot`, a drop-on-full `LaneBridge`, and declared latency budgets, with
+  tests that hang the slow lane and measure the fast one.
+- **Ablations** (`29ca29f`). The ablation runner built five switches and read
+  none; seven "ablations" were one run relabelled. Now wired, and a configuration
+  identical to the full system is labelled `INERT` with the reason.
+- **Real data** (`d2f1859`, `1c4576b`). The Binance adapter labelled trades from
+  fields the trade itself carried. Replaced with a forward adverse-selection
+  label, checksum-verified downloads, a leakage audit, and a warning when
+  truncation would break the drift correction.
+- **Live-model degeneracy** (`9573612`). A model answering "anomaly" to every
+  event produced six exact `0.5000`s that read as a clean null. Now detected, and
+  the tool exits 3.
+- **Configuration** (`4fc4cd6`). `config/engine.yaml` and `config/strategy.yaml`
+  were read by nothing; the project has no YAML parser. Replaced by
+  `config/engine.json`, and an unreadable `--config` is fatal.
+- **End-to-end lane replay** (`a03caf9`), time-faithful, with a policy the tool
+  declined to score.
+- CI with sanitizers and honesty assertions (`13e23d7`), a Docker build that could
+  not have succeeded (`15da180`), a dashboard that now says its data is fake
+  (`f6da5e4`), and `scripts/reproduce.sh` (`f5e59b4`).
+- The prompt revised three times, changing the model's reasoning on 45 of 60
+  trials and not one classification; stopped there on purpose (`25be676`).
+
+---
+
+## 2026-08-16 — First repair
+
+- Compile and runtime defects fixed; contamination actually applied to what the
+  model reads (`b3919b8`).
+- CI, config-driven experiments, missing baselines, t-tests (`fc3c653`). This is
+  the last commit on which CI passed until the fix of 2026-09-16.
+
+## 2026-07-18 — Context-contamination research framework
+
+- Versioned entity state, contamination injection, evaluation metrics, experiment
+  harness, LLM backends, distributed experiments, GPU monitoring, debugging
+  utilities (`66d4228` through `83f3cb9`). The two figure scripts that fabricated
+  data when inputs were missing date from here.
+
+## 2025-12-16 — Initial engine
+
+- Lock-free queues, object pools, event bus, L2/L3 order book, matching engine,
+  risk manager, market-data logging and replay, strategy base, CUDA kernels
+  (`7a5f4e5`).

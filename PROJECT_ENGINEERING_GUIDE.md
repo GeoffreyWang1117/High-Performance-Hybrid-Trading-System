@@ -9,6 +9,27 @@ suite and the tools on the machine the repository lives on.
 **Working tree at audit time:** clean except two untracked files
 (`results/benchmark_GW-X570-Taichi_20260907.json`, `..._20260908.json`).
 
+**Revisions.**
+
+- **2026-09-09.** D1 and D2 fixed (`4b80b42`).
+- **2026-09-16, after a cold restart.** Re-audited. Three of this guide's own
+  claims were wrong and are corrected where they appear:
+  1. *"A default clone checks out a branch nine commits behind `main`."* False.
+     The remote's HEAD is `main` (`git ls-remote --symref origin HEAD`); only this
+     machine's local `refs/remotes/origin/HEAD` was stale, because git records it
+     at clone time and never updates it on fetch. Fixed locally with
+     `git remote set-head origin -a`.
+  2. *"`API_REFERENCE.md` has no section for `lanes/` or `bench/`."* Overstated.
+     Sections for both existed and were out of date; `eval/` and `opt/` were the
+     ones truly absent.
+  3. *"CI asserts three refusals."* It asserted them and **failed**, on every
+     commit since 2026-08-30. This guide described the jobs without checking
+     whether they passed on GitHub. See D12.
+
+  The re-audit also found two figure scripts still drawing figures from
+  constants (D13), and resolved Q21: 2024 daily archives are still served, with
+  checksums matching the manifests.
+
 Every non-obvious claim below carries an evidence tag:
 
 | Tag | Meaning |
@@ -256,7 +277,7 @@ baselines, real t-tests". `[GIT]`
 
 ### 2.4 Phase 4 — the honesty rebuild (2026-08-30)
 
-**This is the pivot that defines the current repository.** Fifteen commits in
+**This is the pivot that defines the current repository.** Seventeen commits in
 one day. Each one removes a way the project had been producing numbers that
 could not be defended. The commit bodies are unusually explicit about what was
 wrong; they are the best single source on why the code looks the way it does.
@@ -322,15 +343,18 @@ the artifact. `[CODE]` `scripts/reproduce.sh`
 - **The trading engine layer** (`src/main.cpp`, `strategy/`, `matching_engine`,
   `shadow_engine`, `websocket_client`, `binary_logger`) predates the pivot and
   is not on any measured path. See [§23.5](#235-deprecated--dormant).
-- **`docs/API_REFERENCE.md`** (last touched 2026-08-30) documents only core
-  types and the context framework. It has no entry for `lanes/`, `eval/`,
-  `bench/` or `opt/` — the entire current active path. `[CODE]` `[DOC]`
+- **`docs/API_REFERENCE.md`** was last updated 2026-08-30. Its sections for
+  `lanes/` and `bench/` predated P0–P5, and `eval/` and `opt/` had none.
+  Brought up to date 2026-09-16. `[CODE]` `[DOC]`
 - **Two orphan headers** carried forward from earlier phases, one of which
   (`context/data_adapters.hpp`) still holds the leaky labeller that commit
   `d2f1859` was written to remove. See [§5.9](#59-orphan-headers).
-- **`origin/HEAD` still points at `claude/hybrid-trading-system-dVT8H`**, which
-  is an ancestor of `main` and 9 commits behind it. A `git clone` therefore
-  checks out a branch that is missing all of P0–P5. `[RUN]`
+- ~~**`origin/HEAD` points at an old branch, so a clone misses P0–P5.**~~
+  **Withdrawn 2026-09-16: this was wrong.** GitHub's default branch is `main`
+  and a fresh clone checks it out. Only this workstation's local
+  `refs/remotes/origin/HEAD` was stale. The branch
+  `claude/hybrid-trading-system-dVT8H` still exists on the remote, as an ancestor
+  of `main`. `[RUN]`
 
 ---
 
@@ -840,8 +864,8 @@ drivers are exercised only through `scripts/reproduce.sh`). `[RUN]`
 |---|---|---|
 | `data/fetch_binance.py` | Downloads from `data.binance.vision`, verifies the published SHA256 (fatal on mismatch), writes a `.manifest`. `--dates START:END` stops on the first missing day rather than leaving a hole. | **ACTIVE, load-bearing** |
 | `serving/cpu_shim.py` | Minimal OpenAI-compatible `/v1/chat/completions` on CPU via `transformers`. Exists so the LLM path stays exercisable in CI and on GPU-committed workstations. | active-when-needed |
-| `research/generate_figures.py` | 6 figures + 1 LaTeX table. Raises `NoResultsError` rather than fabricating; the prior version drew `np.random` data around hand-picked accuracies. | **degraded — see §29 D6** |
-| `research/gpu_analysis.py` | GPU metrics plots. | dormant |
+| `research/generate_figures.py` | 5 figures + 1 LaTeX table; `fig5` refuses (it drew constants until `1fa904d`). Raises `NoResultsError` rather than fabricating. **Exits with `KeyError: 'method_name'` on the repository's own `results/`.** | **broken — see §29 D13** |
+| `research/gpu_analysis.py` | GPU metrics plots. **Invented both inputs when run with none, until `1fa904d`**; now refuses. | refuses without measured inputs |
 | `analytics/llm_analyzer.py` | Ollama-backed PnL attribution sidecar. | dormant |
 | `visualizer/app.py` | Streamlit dashboard. Says its data is fake (commit `f6da5e4`). | dormant |
 
@@ -1568,7 +1592,6 @@ is labelled that way with the reason. `[DOC]` README
 ```bash
 git clone git@github.com:GeoffreyWang1117/High-Performance-Hybrid-Trading-System.git
 cd High-Performance-Hybrid-Trading-System
-git checkout main          # REQUIRED: origin/HEAD points at an older branch
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DTITANS_ENABLE_CUDA=OFF
 cmake --build build -j"$(nproc)"
 ./build/tests/titans_tests
@@ -1636,15 +1659,11 @@ Assumes Git, a shell, and nothing else.
 ```bash
 git clone git@github.com:GeoffreyWang1117/High-Performance-Hybrid-Trading-System.git
 cd High-Performance-Hybrid-Trading-System
-git checkout main
-git log --oneline -1        # expect 7aea82f or later
+git log --oneline -1        # on main; expect 1fa904d or later
 ```
 
-> **This step is not optional.** `origin/HEAD` resolves to
-> `claude/hybrid-trading-system-dVT8H`, an ancestor of `main` that is **9
-> commits behind** and contains none of P0–P5. A default clone gives you a
-> repository without the tick-to-trade tool, the regression gate, the context
-> cost tool, or the subset selector. `[RUN]`
+A fresh clone checks out `main`, which is GitHub's default branch. An earlier
+version of this guide said otherwise; it was reading a stale local ref. `[RUN]`
 
 ### Step 2 — System dependencies
 
@@ -1867,7 +1886,7 @@ Measured on the machine the repository lives on. `[RUN]`
 
 | Service | Used by | Notes |
 |---|---|---|
-| `https://data.binance.vision/` | `python/data/fetch_binance.py` | Public archive, no key, no rate limit. Monthly archives publish after month end; daily files exist for roughly the last few months — **so a 2024 daily URL may 404 in the future**. `[CODE]` docstring. |
+| `https://data.binance.vision/` | `python/data/fetch_binance.py` | Public archive, no key, no rate limit. Monthly archives publish after month end. 2024 daily files were still served on 2026-09-16 with matching checksums; availability is not a published guarantee. `[RUN]` |
 | Ollama HTTP (`localhost:11434`) | `titans_context_cost`, `--slow llm`, `llm_analyzer.py` | |
 | vLLM / OpenAI-compatible HTTP (`localhost:8000`) | `titans_llm_experiment` | |
 | `nvidia-smi` | `core/gpu_monitor.hpp` | Shells out. |
@@ -2239,25 +2258,29 @@ a published number.**
 | `test_task_is_not_solvable_without_context` | The design gate: 0.5575 balanced accuracy context-free vs 0.9592 with per-entity context. |
 | `test_a_delayed_decision_misaligns_a_delayed_parameter_does_not` | The P0 finding, in a test. |
 
-### 16.4 The three "honesty gates"
+### 16.4 The four "honesty gates"
 
-`reproduce.sh` asserts three things **must fail**, because each is a way the
+`reproduce.sh` asserts four things **must refuse**, because each is a way the
 repository used to produce numbers from nothing:
 
 ```bash
-titans_llm_experiment --backend vllm --port 59999   # must exit non-zero
-generate_figures.py --results /nonexistent          # must exit non-zero
-titans_engine --config /nonexistent.json            # must exit non-zero
+titans_llm_experiment --backend vllm --port 59999   # "will not fall back to a stand-in"
+generate_figures.py --results /nonexistent          # "no synthetic fallback"
+gpu_analysis.py                                     # "no synthetic fallback"   (added 2026-09-16)
+titans_engine --config /nonexistent.json            # "Refusing to start with an unusable --config file."
 ```
 
-CI additionally greps the *message* for the first two. `reproduce.sh` does not,
-which matters for the second — see §29 D6.
+**Since `76cddb6`, each gate requires the refusal's message**, whitespace
+collapsed, not just a non-zero exit. Before that, a `ModuleNotFoundError` passed
+the figure gate on this workstation. When a Python script cannot import, the
+gate prints `skip` and counts as neither pass nor failure. CI makes the same
+checks for the first three.
 
 ### 16.5 CI jobs
 
 | Job | Matrix | What it does |
 |---|---|---|
-| `build-and-test` | Release, Debug | Build, `ctest`, `titans_experiment` smoke, the two honesty gates **with message greps**. |
+| `build-and-test` | Release, Debug | Build, `ctest`, `titans_experiment` smoke, three honesty gates with message greps. **Failed on every commit from 2026-08-30 until `76cddb6`** — see §29 D12. |
 | `thread-sanitizer` | — | RelWithDebInfo + TSan, suppressions scoped to two symbols. |
 | `address-sanitizer` | — | ASan + UBSan, `halt_on_error=1`. |
 | `benchmark-self-check` | — | `titans_benchmark --quick`, then asserts the JSON carries `caveats`, `cpu_model`, `compiler`, and that **no amortized result claims a distribution**. |
@@ -2800,13 +2823,15 @@ one, if violated, invalidates something published.**
 | I28 | Trial count is derived from what the tool did, not declared by the author. A single-configuration run records `trials = 1` and **says** no correction was applied. | `[CODE]` asserted in `reproduce.sh` |
 | I29 | `run_policy_delivered` at delay 0 reproduces `run_policy_over_day` counter for counter. | `[TEST]` |
 
-### 20.5 The three refusals CI protects
+### 20.5 The refusals CI and `reproduce.sh` protect
 
 | # | Invariant | Enforced by |
 |---|---|---|
-| I30 | `titans_llm_experiment` exits non-zero with no backend, with the message "will not fall back to a stand-in". | CI greps both `[CODE]` |
-| I31 | `generate_figures.py` fails rather than fabricating, with the message "no synthetic fallback". | CI greps both. **`reproduce.sh` checks only the exit code** — §29 D6. |
-| I32 | `titans_engine` treats an unreadable `--config` as fatal. | `reproduce.sh` `[CODE]` |
+| I30 | `titans_llm_experiment` exits non-zero with no backend, with the message "will not fall back to a stand-in". | CI and `reproduce.sh`, message required `[CODE]` |
+| I31 | `generate_figures.py` fails rather than fabricating, with the message "no synthetic fallback". | CI and `reproduce.sh`, message required `[CODE]` |
+| I31b | `gpu_analysis.py` refuses without both measured inputs, and never prints "Generating sample". | CI and `reproduce.sh` (since `1fa904d`) `[CODE]` |
+| I32 | `titans_engine` treats an unreadable `--config` as fatal. | `reproduce.sh`, under `timeout -k` so a regression cannot hang it `[CODE]` |
+| I32b | No plotting function draws from constants. | **Nothing automated.** `fig5_ablation_study` did, until `1fa904d`. |
 
 ### 20.6 Lane contract (asserted by `reproduce.sh`)
 
@@ -3052,25 +3077,25 @@ documents (`FRESHNESS`, `LATENCY`, `REGRESSION`, `SELECTION`, `CONTEXT_COST`,
 | `trading/matching_engine.hpp`, `shadow_engine.hpp`, `strategy/strategy_base.hpp` | dormant; used only by `titans_engine`. |
 | `src/main.cpp` / `titans_engine` | demo only; feeds itself `rand()`. |
 | `python/visualizer/app.py`, `analytics/llm_analyzer.py`, `research/gpu_analysis.py` | dormant. |
-| `docs/API_REFERENCE.md` | **stale.** Covers none of `lanes/`, `eval/`, `bench/`, `opt/`. |
-| `origin/HEAD → claude/hybrid-trading-system-dVT8H` | stale pointer; 9 commits behind `main`. |
+| `claude/hybrid-trading-system-dVT8H` (remote branch) | an ancestor of `main`; not the default branch. |
 | `build-asan/`, `build-tsan/` | stale local build trees from 2026-08-30. |
 
 ### 23.6 Unknown
 
-- Whether `python/research/generate_figures.py` produces sensible output from
-  the current `results/` tree. Its loader `rglob`s every `*.json` under
-  `results/`, which now holds six unrelated schemas. **Not runnable on the
-  reference host** (no `seaborn`). `[UNKNOWN]`
+- ~~Whether `generate_figures.py` works on the current `results/` tree.~~
+  **Answered 2026-09-16: it does not.** Run with `seaborn` importable, it exits 1
+  with `KeyError: 'method_name'`, because the loader globs benchmark,
+  walk-forward and subset JSON into one DataFrame. `[RUN]`
 - Whether the Docker images build today. Not attempted. `[UNKNOWN]`
 - Whether `titans_distributed_experiment` and `titans_config_experiment` still
   work end to end. They compile; no artifact exists. `[UNKNOWN]`
-- Whether `data.binance.vision` still serves 2024 **daily** files. The fetch
-  script's own docstring warns daily files exist "only for roughly the last few
-  months". If they have aged out, `--with-data` and `--with-walkforward` cannot
-  run from scratch and the 28 `.manifest` files become the only record.
-  **This is the single largest reproducibility risk in the project.** `[CODE]`
-  `[INFERRED]`
+- ~~Whether `data.binance.vision` still serves 2024 daily files.~~ **Answered
+  2026-09-16: it does.** HEAD requests for 2024-01-08, -01-15 and -02-04 return
+  200 for both the archive and its `.CHECKSUM`, and the published SHA256 for
+  2024-01-15 matches the committed manifest byte for byte. The fetch script's
+  claim that daily files last "a few months" was wrong and has been corrected.
+  Upstream availability is still not guaranteed, which is what the manifests
+  are for. `[RUN]`
 
 ---
 
@@ -3620,13 +3645,13 @@ to other entities") is checkable by a reader.
 | Question | Authoritative source | Not authoritative |
 |---|---|---|
 | What is the project's status and what is next? | `docs/ROADMAP.md` | The README's tone. |
-| What does the architecture do and why? | The **header comments** in `include/titans/lanes/*.hpp`. They are the design document. | `docs/API_REFERENCE.md` (stale), `docs/ARCHITECTURE.md` (accurate but summary-level). |
+| What does the architecture do and why? | The **header comments** in `include/titans/lanes/*.hpp`. They are the design document. | `docs/API_REFERENCE.md` (signatures, checked 2026-09-16), `docs/ARCHITECTURE.md` (summary-level). |
 | What is the engine's runtime configuration? | `config/engine.json`, then flags. | Anything YAML — none exists. |
 | What data was used? | `data/raw/*.manifest` — URL, SHA256, row count. | The CSVs (gitignored, regenerable). |
 | What is the official result for claim X? | The file under `results/` that the relevant `docs/*.md` links. | The README's summary table, which rounds. |
 | What is the regression gate's baseline? | `results/benchmark_history/local/` — **40 committed runs, treated as data.** | Any freshly built series. |
 | What must be true for the project to be correct? | `tests/` + `scripts/reproduce.sh` + `.github/workflows/ci.yml`. | Prose. |
-| Which branch is current? | **`main` at `7aea82f`.** | `origin/HEAD`, which points at a 9-commit-old branch. |
+| Which branch is current? | **`main`**, GitHub's default branch. | A local `refs/remotes/origin/HEAD`, which git never refreshes on fetch. |
 | Which files must never be hand-edited? | Everything under `results/` — generated or captured. `data/raw/*.manifest` — written by the fetch script. | |
 | Which files can be rebuilt from scratch? | `data/raw/*.csv` (from the manifests), `build*/`, `results/benchmark_history/reproduce/`, `figures/`. | |
 | What was measured vs what was assumed? | The tool's own stdout. Every one prints its caveats, its refusals and its verdict inline. | |
@@ -3644,7 +3669,10 @@ to other entities") is checkable by a reader.
 | `docs/RESEARCH_FRAMEWORK.md` | The contamination study's rules and hardware needs |
 | `docs/RELATED_WORK.md` | What here is new and what is a re-implementation |
 | `docs/ARCHITECTURE.md` | The mechanism, and why each shape was chosen |
-| `docs/API_REFERENCE.md`, `DEBUGGING_GUIDE.md`, `TROUBLESHOOTING.md` | **Stale.** Treat as historical. |
+| `docs/API_REFERENCE.md` | Signatures for every header, checked against the source 2026-09-16 |
+| `docs/TROUBLESHOOTING.md` | Current tools' failure modes first; the LLM-framework sections below are older |
+| `docs/DEBUGGING_GUIDE.md` | Reference for `core/debug.hpp`, which no binary includes; says so at the top |
+| `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` | Added 2026-09-16 |
 
 ---
 
@@ -3744,14 +3772,19 @@ it is the reason both D1 and D2 survived. See §30.2 Q28.
 
 Component map row: *"`tests/` | 15 modules"*. There are **20**. `[RUN]`
 
-### D4 — `docs/API_REFERENCE.md` documents none of the current active path — **MEDIUM**
+### D4 — `docs/API_REFERENCE.md` lagged the current path — **FIXED 2026-09-16**
 
-Its ten sections cover core types, versioned entities, contamination injection,
-evaluation metrics, the experiment framework, LLM integration, data adapters,
-distributed experiments, GPU monitoring, utilities. **There is no section for
-`lanes/`, `eval/`, `bench/` or `opt/`** — i.e. everything P0–P5 built. It also
-documents `data_adapters.hpp`, which is an orphan holding the superseded leaky
-labeller. Last touched 2026-08-30, before the roadmap work began. `[RUN]` `[GIT]`
+**Corrected finding.** The first version of this entry said the file had no
+section for `lanes/`, `eval/`, `bench/` or `opt/`. It did have sections 10–12 for
+`lanes/`, `bench/` and the Binance dataset, added 2026-08-30; the audit's search
+missed them because the table of contents stopped at 10 and "10" was used twice.
+What was actually wrong: those sections predated P0–P5 (`Advisory` lacked
+`signal_horizon_ns`, `parameter` and `risk_direction`), and `eval/`, `opt/`,
+`freshness.hpp`, `flow_policy.hpp`, `histogram.hpp` and `stage_trace.hpp` had none.
+
+Now: full table of contents, renumbered 11–17, current signatures, and new
+sections for everything missing. Every identifier in sections 11–17 was checked
+against the headers by script. `[RUN]`
 
 ### D5 — `scripts/reproduce.sh` stage title said 12 modules — **FIXED 2026-09-09**
 
@@ -3759,24 +3792,14 @@ The stage header read `"Unit tests (README: 12 modules)"` while the README and
 the suite both said 20. Corrected in passing while fixing D1, since the same
 stage region was being edited. `[CODE]`
 
-### D6 — `reproduce.sh`'s figure gate passes on any error — **MEDIUM**
+### D6 — `reproduce.sh`'s honesty gates passed on any error — **FIXED 2026-09-16**
 
-**`reproduce.sh`:**
-```bash
-python3 python/research/generate_figures.py --results /nonexistent >/dev/null 2>&1
-check "generate_figures.py refuses to fabricate data" test $? -ne 0
-```
-
-**CI, by contrast**, installs `pandas numpy matplotlib seaborn` first and then
-`grep -q "no synthetic fallback"`.
-
-On the reference host `seaborn` is absent, so the script dies with
-`ModuleNotFoundError` at import and **the gate goes green without ever reaching
-the refusal**. `[RUN]` A regression that restored the `np.random` fallback would
-still pass this stage on any host missing a plotting dependency.
-
-**Fix:** grep the message in `reproduce.sh` too, or fail loudly when the import
-fails.
+The local gates checked only `exit != 0`. On a host without `seaborn`,
+`generate_figures.py` died at import and "refuses to fabricate data" went green
+without the refusal ever running. Each gate now requires the refusal's own
+message, whitespace-collapsed, and prints `skip` when a script cannot import.
+Tested three ways: as-is on this host, with `seaborn` importable, and against a
+figure script that crashes without refusing, which now fails. (`76cddb6`)
 
 ### D7 — The tick-to-trade artifact's `machine` block is half empty — **MEDIUM**
 
@@ -3838,6 +3861,63 @@ and a populated `figures/` directory. Neither exists in the checkout; `figures/`
 is present and empty, `experiments/` is absent. `[RUN]` `titans_experiment`
 writes nothing to disk at all; only `titans_config_experiment` would create
 `experiments/`.
+
+### D12 — CI's `build-and-test` failed on every commit for two and a half weeks — **FIXED 2026-09-16**
+
+**Code reality.** `titans_llm_experiment` prints its refusal wrapped at 64
+columns:
+
+```
+This program requires a live model. It will not fall back to a
+stand-in, because a number produced without querying a model is
+```
+
+and the CI step grepped `"will not fall back to a stand-in"` against the raw
+output. `grep` is line-based, so it never matched. The step was written in
+`13e23d7` against a message `d2f1859` had already wrapped. **It never passed
+once.** CI went red on every commit from 2026-08-30 (`25be676`) to `4b80b42`,
+eleven in a row, both Release and Debug; the last green run was `fc3c653` on
+2026-08-16. `[RUN]` via `gh run list` and the job logs.
+
+**The expensive part.** The job stops at its first failure, so the following
+step, figure generation refusing to fabricate, **never ran in CI** after it was
+written.
+
+**This guide's own failure.** §16.5 described the CI jobs and what they assert,
+and §20.5 listed the refusals "CI protects", without checking whether CI passed.
+It did not.
+
+**Fix (`76cddb6`).** Both greps collapse whitespace first. Both steps were
+extracted verbatim from `ci.yml` and run under `bash -e`, and both greps were
+checked against output that does not refuse. Confirmation on GitHub requires a
+push.
+
+### D13 — Two figure scripts still drew figures from constants — **FIXED 2026-09-16**
+
+The repository's founding defect, removed from `generate_figures.py::load_results`
+on 2026-08-30, survived in two other places:
+
+- **`python/research/gpu_analysis.py`**, with no arguments, which was its default
+  invocation, generated GPU telemetry from `np.random` and method accuracies from
+  a dictionary with noise added, ranked the way the project's hypothesis predicts
+  (VersionedContext 0.85 … FullHistory 0.68). It rendered figures and a LaTeX
+  table and exited 0.
+- **`generate_figures.py::fig5_ablation_study`** took no data at all and drew
+  Full 85%, −Temporal 78%, … from a dictionary, on every run with real results.
+  The measured ablation says `no_temporal` is INERT; fig5 drew it as the largest
+  drop.
+
+**Neither ever reached a committed artifact**: no figure, table or PDF exists in
+any ref or on disk. Both date from 2026-07-18 and were missed by the August
+rebuild and by this guide, which labelled `gpu_analysis.py` "dormant" without
+reading it.
+
+**Fix (`1fa904d`).** Both refuse. `gpu_analysis.py` is a gated refusal in CI and
+`reproduce.sh`. `fig5` has no automated guard beyond the constants being gone.
+
+**Also measured, not fixed:** `generate_figures.py --results results` exits with
+`KeyError: 'method_name'`. It cannot currently produce any figure from this
+repository. Recorded in `docs/ROADMAP.md` as a decision, not a bug to patch.
 
 ---
 
@@ -3923,20 +4003,15 @@ From the "What is still open" sections of the six roadmap documents. `[DOC]`
     tabulates four runs (2 × 200 points, 2 × 400 points) and only one artifact is
     committed. The claim "the 512 arm is resolved negative in all four" rests on
     the document. `[UNKNOWN]` §27.5.
-21. **Does `data.binance.vision` still serve 2024 daily files?** The fetch
-    script warns daily archives exist "only for roughly the last few months". If
-    they have aged out, the 28 manifests are the only surviving record of the
-    input and nothing can be re-derived from scratch. **Not tested during this
-    audit.** `[UNKNOWN]` **This is the single largest reproducibility risk.**
-22. **Does `generate_figures.py` still work?** Its loader `rglob`s every `*.json`
-    under `results/`, which now holds six unrelated schemas, and builds a
-    DataFrame from them. It cannot run on this host (`seaborn` missing).
-    `[UNKNOWN]`
+21. ~~**Does `data.binance.vision` still serve 2024 daily files?**~~ **Yes, as
+    of 2026-09-16**, with the published checksum matching the manifest. §23.6.
+22. ~~**Does `generate_figures.py` still work?**~~ **No.** `KeyError:
+    'method_name'` on the repository's own `results/`, and `fig5` had no measured
+    input. §29 D13.
 23. **Is `titans_distributed_experiment` still functional?** 755 lines of
     multi-process sharding with no committed artifact and no test. `[UNKNOWN]`
-24. **Why is `origin/HEAD` still on `claude/hybrid-trading-system-dVT8H`?**
-    Deliberate, or an unchanged GitHub default? A default clone gets a
-    repository without P0–P5. `[UNKNOWN]`
+24. ~~**Why does `origin/HEAD` point at an old branch?**~~ **It did not.** The
+    remote's default is `main`; the stale ref was local to this workstation.
 25. **What happened between 2025-12-16 and 2026-07-18?** A seven-month gap
     between the first and second commits, with no evidence in the repository.
     `[UNKNOWN]`
@@ -3964,9 +4039,10 @@ From the "What is still open" sections of the six roadmap documents. `[DOC]`
    has a check (§30.2 Q28). TD-5 is the same shape and is still open — a
    `reproduce.sh` gate that passes on any non-zero exit, including a missing
    Python module.
-2. **Verify the data source is still live** (Q21). Everything else is
-   conditional on it. `python3 python/data/fetch_binance.py --symbol BTCUSDT
-   --date 2024-01-15 --out /tmp/check` answers it in a minute.
+2. ~~**Verify the data source is still live** (Q21).~~ **Done 2026-09-16: it
+   is.** What replaced it at the top of the list is D12: CI had been red for
+   eleven commits and nobody, including this guide, had looked. The next steps
+   are now in `docs/ROADMAP.md` §"After P5", Tier 0 first.
 3. **Decide what the LLM half is for.** It is a third of the code, has no
    positive result, is blocked on hardware, and the "explicitly not doing" list
    already rules out the obvious next move. Either commit to a larger model or

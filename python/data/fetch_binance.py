@@ -77,7 +77,10 @@ def _download(url: str, dest: Path) -> None:
         raise SystemExit(
             f"\nHTTP {e.code} for {url}\n"
             "Check the symbol and period. Binance publishes a month only after "
-            "it has ended, and daily files only for roughly the last few months."
+            "it has ended. Daily archives have been observed to persist for "
+            "years (2024 daily BTCUSDT files were still served in 2026-09), but "
+            "that is not a published guarantee -- which is why every download "
+            "writes a .manifest recording its source URL and SHA256."
         ) from e
 
 

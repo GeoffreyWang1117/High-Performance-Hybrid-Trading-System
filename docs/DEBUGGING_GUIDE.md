@@ -1,5 +1,27 @@
 # Titans Debugging Guide
 
+> **Status, checked 2026-09-16: everything below documents
+> `include/titans/core/debug.hpp`, and no binary in this repository includes
+> that header.** It compiles (CI's header-hygiene job checks it standalone), so
+> the API described here is real and usable, but `Logger`, the `LOG_*` macros,
+> `Profiler`, `MemoryTracker` and `DebugConsole` are not wired into any tool.
+> Raising a log level changes nothing because nothing logs through it.
+>
+> What actually tells you what went wrong in this repository:
+>
+> | Symptom | Where to look |
+> |---|---|
+> | A tool did something unexpected | Its **exit code** — they are semantic. Table in `PROJECT_ENGINEERING_GUIDE.md` §15.1 |
+> | A number looks wrong | The tool's **stdout**: every tool prints its caveats, refusals (`under floor`, `NOT RESOLVED`, `INERT`) and verdict inline. Diff against the committed `.txt` under `results/` |
+> | A timing looks wrong | `./build/titans_benchmark` first. If its self-check fails, no timing on that host means anything |
+> | Where latency goes | `./build/titans_ticktotrade --data <csv>` attributes it across five stages with a measured probe cost |
+> | A model answered oddly | `titans_llm_experiment` stores every raw response in its results JSON, at `arms[].trials[].raw` |
+> | Memory errors or races | The sanitizer builds CI runs: `-fsanitize=address,undefined` and `-fsanitize=thread` with `.github/tsan.supp` |
+> | Tests "hang" under ctest | They do not: with GoogleTest installed, ctest runs the whole suite 234 times. Run `./build/tests/titans_tests` directly |
+>
+> The rest of this file is kept as reference for the header, not as a description
+> of how the tools behave.
+
 ## Quick Reference
 
 ### Debug Macros

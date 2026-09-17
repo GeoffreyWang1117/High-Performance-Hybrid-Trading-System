@@ -29,9 +29,13 @@ scripts/reproduce.sh          # re-derives every number below, exits with the fa
 | [docs/CONTEXT_COST.md](docs/CONTEXT_COST.md) | What a richer prompt costs in staleness, on real model latencies |
 | [docs/SUBSET.md](docs/SUBSET.md) | Subset selection beats recency, and the QUBO is not the reason |
 | [docs/RESEARCH_FRAMEWORK.md](docs/RESEARCH_FRAMEWORK.md) | The context-contamination study and its rules |
-| [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | Types and headers |
-| [docs/DEBUGGING_GUIDE.md](docs/DEBUGGING_GUIDE.md) | Logging, assertions, profiling, memory tracking |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Build, runtime, GPU, and backend failures |
+| [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | Types and headers, transcribed from the source |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Failure modes of the current tools, and what each exit code means |
+| [docs/DEBUGGING_GUIDE.md](docs/DEBUGGING_GUIDE.md) | Reference for `core/debug.hpp`, which no binary currently uses |
+| [PROJECT_ENGINEERING_GUIDE.md](PROJECT_ENGINEERING_GUIDE.md) | Handoff: architecture, call chains, provenance of every result, what each change invalidates |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, and the rules that exist because breaking them once produced a wrong result |
+| [CHANGELOG.md](CHANGELOG.md) | What changed, by phase, with the commit and the measurement |
+| [SECURITY.md](SECURITY.md) | The attack surface as it actually is, and how to report |
 
 ---
 
@@ -507,9 +511,13 @@ scripts/reproduce.sh --with-llm   # + the live-model experiment
 ```
 
 It rebuilds, runs each claim's source, prints what it got, and exits with the
-number of stages that failed. It also asserts the three refusals — no backend,
-no results, unreadable config — because a regression that restores a silent
-fallback would otherwise look like success.
+number of stages that failed. It also asserts four refusals — no backend, no
+figures from no results, no GPU analysis from no inputs, an unreadable config —
+because a regression that restores a silent fallback would otherwise look like
+success. Each gate requires the refusal's own message, not just a non-zero exit:
+the figure gate once passed on a `ModuleNotFoundError` without the refusal ever
+running. When a script cannot import on your host, the gate prints `skip` rather
+than `ok`.
 
 | Target | What it does |
 |---|---|
@@ -877,11 +885,18 @@ results/                      measured artifacts, including the benchmark series
 `main` is the development branch and what CI builds. Every push runs the test
 suite in Release and Debug, under ThreadSanitizer, and under AddressSanitizer +
 UBSan; checks that every public header compiles standalone and that no
-translation-unit pair produces an ODR violation; and asserts three refusals —
-`titans_llm_experiment` exiting without a backend, figure generation exiting
-rather than fabricating data, and the benchmark results file carrying its
-`caveats` block. A regression that restored a silent fallback would otherwise
-look like a passing build.
+translation-unit pair produces an ODR violation; asserts three refusals —
+`titans_llm_experiment` exiting without a backend, and both figure scripts
+exiting rather than fabricating data — plus the benchmark results file carrying
+its `caveats` block and the latency table above matching its artifact. A
+regression that restored a silent fallback would otherwise look like a passing
+build.
+
+**That job failed on every commit from 2026-08-30 until `76cddb6`.** The refusal
+worked; its assertion grepped a line-wrapped message one line at a time and never
+matched, and because the job stops at its first failure, the figure gate after it
+never ran. Two figure scripts were found still drawing figures from constants in
+the same pass. See [CHANGELOG.md](CHANGELOG.md).
 
 CI also runs the benchmark regression gate in all three of its directions —
 quiet on a no-op series, firing on a planted 25% regression, refusing a series

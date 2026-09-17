@@ -491,6 +491,108 @@ tautology its own reviewers flagged.
 
 ---
 
+## After P5 — what to do next, and in what order
+
+**Status: PLANNED. Written 2026-09-16, after the machine was rebuilt from a cold
+restart and the repository was re-audited.**
+
+P0–P5 are done, and the same ordering rule applies to what comes next: a
+measurement this repository already produced outranks a technique that sounds
+current. The difference now is that the re-audit found the measuring apparatus
+itself had failed quietly in four places. Nothing new is worth building on a
+safety net that has been shown not to hold, so the first tier is about that net
+and nothing else.
+
+### Tier 0 — the net under everything else
+
+These come first because each is a place where the repository asserted something
+that was not being checked.
+
+**Q0. Confirm CI is actually green, and keep it that way.** `build-and-test`
+failed on every commit from 2026-08-30 until `76cddb6`: its refusal gate grepped a
+line-wrapped message line by line. The fix was verified by running the extracted
+steps locally under `bash -e`, not yet on GitHub. *Done when* `main` is green on
+GitHub and the job's steps all show `success`. Also: `actions/checkout@v4` and
+`upload-artifact@v4` run on the deprecated Node 20 runtime and warn on every run.
+
+**Q1. Check the prose against the artifacts, everywhere.** The four defects found
+between 2026-09-09 and 2026-09-16 have one shape: a document or an assertion
+disagreeing with the thing it described. A README table citing an overwritten
+file; a doc claiming a fix the code lacked; a CI grep that could never match; two
+figure functions drawing constants. Exactly one table is machine-checked today
+(`scripts/check_readme_table.py`). *Done when* every headline table in `README.md`
+and in `docs/{FRESHNESS,LATENCY,REGRESSION,SELECTION,CONTEXT_COST,SUBSET}.md` is
+checked against the `results/` file it quotes, in CI, and a planted edit to either
+side fails the build.
+
+**Q2. Stop `reproduce.sh` rewriting tracked artifacts.** Two stages still do:
+`results/context/decay_2024-01-15.json` and
+`results/walkforward/BTCUSDT_2024-01-08_2024-02-04.json`. Four others were moved
+to `/tmp` for exactly this reason, one of them after it destroyed the file the
+README cited. *Done when* `git status --short results/` is empty after
+`reproduce.sh --with-data --with-walkforward`.
+
+**Q3. Build and runtime hazards with known causes.** `gtest_discover_tests` turns
+the suite's stdout into 234 ctest entries when GoogleTest is installed; the Docker
+runtime image ships none of the P1–P5 tools; `results/latency/*.json` records
+`build_flags: "unrecorded"` and `tsc_ghz: 0`; `titans_engine` catches SIGTERM and
+does not exit. Each is small. *Done when* each has a test or a CI step that would
+catch its return.
+
+### Tier 1 — open measurement questions
+
+Ranked by how much they would change what this repository can claim.
+
+**P6. Separate "context is expensive" from "this serving stack recomputes it."**
+P4 found that more context bought nothing and cost freshness, on Ollama, which
+recomputes the prompt every call. Consecutive decision points share almost all
+of their context, so prefix caching should collapse the prefill term and leave
+the 383 ms floor. Runs on the existing RTX 3090 with vLLM. *Done when* the P4
+sweep is repeated with prefix caching on and off, and the delivered-informedness
+difference at 512 trades is reported with its interval. If the cost disappears,
+P4's conclusion is about Ollama and must say so.
+
+**P7. Explain the six bimodal benchmark metrics.** Until the cause is known, the
+regression gate's effect-size bar cannot apply to six of nine metrics, so they are
+ungated. The candidates are alignment, page colouring and core placement; telling
+them apart needs `perf` counters and a controlled allocator, not another
+statistic. *Done when* the mode a process lands in can be predicted from
+something other than its timing, and the gate conditions on it.
+
+**P8. A consumer that is not a sum.** P5 found that selection helps and the
+redundancy term does not, but the downstream rule was a sum, and subsetting a sum
+can only help by dropping noise. Choosing which K trades enter a prompt at a fixed
+token budget is the same problem with a consumer where redundancy might matter.
+It is the one place λ > 0 has a reason to earn its keep. Depends on P6, because it
+spends model calls.
+
+**P9. Why three of 28 days fail the label audit.** The intraday-trend hypothesis
+was implemented and rejected at five window widths. The 3 days are kept in the
+headline, with a sensitivity bound beside it. *Done when* a mechanism is found
+that predicts which days leak, or the label is changed and every walk-forward
+number is re-derived.
+
+**P10. A cross-commit benchmark series.** CI uploads one run per commit as an
+artifact and nothing accumulates them, so "is this commit slower" still cannot be
+answered from CI. This is a storage decision, not a statistics one.
+
+### Decisions that are not engineering
+
+- **The LLM contamination framework** is about a third of the code, has no
+  positive result, and is blocked on a model this hardware cannot host. The
+  "explicitly not doing" list already rules out tuning the prompt again. Either
+  commit to a larger model, or mark `include/titans/context/` (apart from
+  `binance_dataset.hpp`) as dormant in the README so readers do not spend a week
+  there.
+- **`generate_figures.py` produces no figures from the current repository.** It
+  exits with `KeyError` on `results/`, and its sixth figure had no measured input.
+  Decide whether contamination figures are wanted at all before fixing the loader.
+- **A public demo page** was proposed on 2026-09-16: a static GitHub Pages site
+  generated from the committed `results/` files, so its numbers cannot drift from
+  the artifacts. Not enabled; enabling Pages is a repository setting.
+
+---
+
 ## Explicitly not doing
 
 - **Kernel bypass (DPDK, ef_vi, Solarflare).** Worth 20–45 µs on a real NIC path.

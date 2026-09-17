@@ -199,15 +199,16 @@ Two rules govern that code, both enforced by tests:
 | `include/titans/trading/` | L2/L3 order book, matching, risk, shadow engine |
 | `include/titans/market_data/` | Feed handling, binary logging, replay |
 | `include/titans/lanes/` | **Fast/slow boundary**: advisory slot, bridge, budgets |
-| `include/titans/bench/` | **Measurement**: TSC timing, noise floor, fingerprint |
-| `include/titans/eval/` | **Out-of-sample evaluation**: walk-forward folds, bootstrap CIs, permutation tests |
-| `include/titans/bench/histogram.hpp` | Fixed-layout latency histogram with a coordinated-omission correction |
+| `include/titans/bench/` | **Measurement**: TSC timing, noise floor, fingerprint, HdrHistogram with coordinated-omission correction, boundary-stamp stage traces |
+| `include/titans/eval/` | **Out-of-sample evaluation**: walk-forward folds and embargo, bootstrap CIs, sign-flip tests, E-Divisive change points, multiple-testing deflation, delivered-time scoring |
+| `include/titans/opt/` | Subset selection as a QUBO, with exact, greedy and annealing solvers checked against each other |
 | `include/titans/context/` | Research framework: versioned context, contamination, LLM backends, Binance dataset |
 | `include/titans/cuda/` | GPU kernels for rolling statistics and alpha factors |
 | `python/data/` | Binance archive fetch with checksum verification |
 | `python/serving/` | CPU inference shim (OpenAI-compatible) for CI and GPU-less hosts |
 | `python/research/` | Figure generation, strictly from measured results |
-| `tests/` | 15 modules; lane isolation, task design, the walk-forward protocol, and the freshness contract are the load-bearing ones |
+| `tests/` | 20 modules; lane isolation, task design, the walk-forward protocol, the freshness contract, the latency instrument and the regression gate are the load-bearing ones |
+| `scripts/check_readme_table.py` | Asserts the README's latency table still matches the artifact it names |
 | `scripts/reproduce.sh` | Re-derives every number in the README, exits with the failure count |
 
 ## How this compares to published systems

@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+title: "Titans: a fast/slow lane trading engine with measurement that refuses what it cannot resolve"
+message: >-
+  If you use this software, please cite it as below. No result in this
+  repository has been peer reviewed; every number is traceable to a committed
+  artifact under results/ and to the command that produced it.
+type: software
+authors:
+  - family-names: Wang
+    given-names: Geoffrey
+repository-code: "https://github.com/GeoffreyWang1117/High-Performance-Hybrid-Trading-System"
+license: MIT
+keywords:
+  - low-latency
+  - event-driven
+  - benchmarking
+  - coordinated omission
+  - change-point detection
+  - walk-forward evaluation
+  - LLM serving latency
+abstract: >-
+  An event-driven C++20 trading engine with a hard boundary between a
+  nanosecond-scale fast path and a millisecond-scale language-model slow lane,
+  and the instrumentation to judge what crosses it: TSC timing with an enforced
+  noise floor, tick-to-trade attribution, a change-point regression gate,
+  out-of-sample walk-forward evaluation over 28 days of Binance trades, and a
+  multiple-testing correction. Its tools decline to report numbers they cannot
+  support.
