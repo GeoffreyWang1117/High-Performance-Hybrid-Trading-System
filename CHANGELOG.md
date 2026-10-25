@@ -9,7 +9,65 @@ from. Where a change found that something did not work, that is recorded too.
 
 ---
 
-## Unreleased — 2026-09-16: CI was red for eleven commits, and two figure scripts still fabricated
+## 2026-10-25 — Complete as an engineering exemplar; two "days" were prefixes
+
+The repository was declared finished as an engineering exemplar: the six roadmap
+measurements are answered, Tier 0 of "After P5" is closed, and the open questions
+P7–P11 stay listed and unscheduled. The same pass found that the project's own
+correction of 2026-09-16 had been drawn from a truncated artifact.
+
+### Fixed
+- **Both committed freshness-decay curves were 300,000-trade prefixes read as
+  days.** `titans_context_cost --max-rows` defaults to 400,000; the model run
+  passed 300,000 and `reproduce.sh` copied it. The 2026-09-16 qualification
+  ("the other committed day keeps 59% at 250 ms") came from one of them. Over 28
+  whole days the rule keeps 30.5% [26.8%, 34.3%] of its value at 250 ms and is
+  below half on 28 of 28; the half-life is 250 ms on 16 days, 100 ms on 10 and
+  50 ms on 2, never longer. The headline stands and the qualification is
+  withdrawn. `scripts/decay_halflife.py` refuses a run whose loaded trade count
+  is not its manifest's row count. (`ea7af7e`)
+- **`titans_engine` ignored SIGTERM.** `ShadowEngine::start()` in Live mode ran
+  the event loop itself, so the flag the handler set was never read; `timeout`
+  needed SIGKILL and leaked processes. `run_live()` now watches the process flag;
+  exit 124 where it was 137. (`6f0ff6c`)
+- `gtest_discover_tests` made 234 ctest entries of one suite; the Docker runtime
+  image copied seven of fourteen tools. One `add_test`; all fourteen copied, and
+  CI diffs the `COPY` list against the build targets. (`6f0ff6c`)
+- **Five document/artifact disagreements found by the new checker.** Three
+  cells of the tick-to-trade end-to-end table quoted the tool's transcript where
+  its JSON rounds one unit lower (420.4/441.7/9152.1 vs 420.3/441.5/9152.0,
+  same run — recorded as an open defect of `titans_ticktotrade`); the
+  "within-run spread claimed" column in `docs/REGRESSION.md` mixed two runs.
+  (`923ccf4`)
+- `scripts/reproduce.sh` no longer rewrites `results/context/decay_*.json` or
+  the walk-forward artifact; both stages re-derive and compare. (`ea7af7e`)
+
+### Added
+- `scripts/check_claims.py`: a manifest of 90 headline numbers across the README
+  and six docs, each compared to its artifact at the precision printed, with the
+  unbacked numbers listed rather than skipped and a `--self-test` that plants an
+  edit and requires detection. Runs in a new CI job, `claims-match-artifacts`.
+  (`923ccf4`)
+- `results/context/decay_28days/` (28 whole-day runs with transcripts) and
+  `results/context/halflife_28days.{json,txt}`. (`ea7af7e`)
+- The measured page merged from `demo-site`: `scripts/build_site.py`,
+  `site/`, `.github/workflows/pages.yml`, following `main`. The page's decay
+  section shows the 28-day result; two static SVGs in both themes are drawn from
+  the same data and embedded in the README, and `--check` covers all five
+  outputs. (`c20611e`, `ea8f649`)
+- A status block at the top of the README; `IMPROVEMENT_PLAN.md` from a
+  2026-10-13 portfolio scan, kept with a line-by-line check of its claims
+  against the code (three of four do not hold). (`ea8f649`)
+
+### Changed
+- `docs/CONTEXT_COST.md` Part A is the 28-day result; the two prefix tables are
+  kept under their own heading with the account of why they were wrong.
+- `docs/ROADMAP.md`: Tier 0 and P6 marked done with what was found; P7–P11
+  unscheduled. `CONTRIBUTING.md` rules 6 and 7 extended.
+- Repository description and topics on GitHub no longer claim GPU-accelerated
+  signals or LLM analytics.
+
+## 2026-09-16: CI was red for eleven commits, and two figure scripts still fabricated
 
 ### Fixed
 - **CI's `build-and-test` job had never passed since the honesty rebuild.** The

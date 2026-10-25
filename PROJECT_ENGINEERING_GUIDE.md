@@ -29,6 +29,33 @@ suite and the tools on the machine the repository lives on.
   The re-audit also found two figure scripts still drawing figures from
   constants (D13), and resolved Q21: 2024 daily archives are still served, with
   checksums matching the manifests.
+- **2026-10-25, after a second reboot.** The repository was declared complete
+  as an engineering exemplar (README, "Status"); Tier 0 and P6 of the roadmap
+  closed. Two more of this guide's claims, and one of the repository's own
+  corrections, were wrong:
+  1. *"The 2024-01-15 decay curve keeps 59% at 250 ms, so the half-life claim is
+     one day's number"* (recorded 2026-09-16, D-class). The curve was a
+     300,000-trade prefix — `titans_context_cost --max-rows` defaults to 400,000
+     and `reproduce.sh` passed 300,000 — and so was the 2024-01-09 curve the
+     claim came from. Over 28 whole days the claim holds on every day (kept at
+     250 ms: 30.5% [26.8%, 34.3%]); the qualification is withdrawn in
+     `docs/CONTEXT_COST.md`. The rule that a prefix is not a day was already in
+     this guide, applied to the label audit only.
+  2. *"`titans_engine` catches SIGTERM but the thread parks in `ep_poll`"* was
+     true and under-diagnosed: `ShadowEngine::start()` in Live mode runs the
+     event loop itself, so the handler's flag was never read. Fixed; `timeout 4
+     ./build/titans_engine` now exits 124.
+  3. The tick-to-trade end-to-end table in §9/§28 and `docs/LATENCY.md` quoted
+     the tool's transcript (420.4 / 441.7 / 9152.1 ns) where its JSON writes
+     420.3 / 441.5 / 9152.0. Found by `scripts/check_claims.py`, which now
+     checks every headline number in README and `docs/` against its artifact
+     (Q1); the transcript/JSON rounding is recorded as an open Q3 defect.
+
+  Also found by the checker: `docs/REGRESSION.md`'s "within-run spread claimed"
+  column mixed figures from the 30 August and 6 September runs. A
+  portfolio-level `IMPROVEMENT_PLAN.md` written on 2026-10-13 from the README
+  alone made three claims the code contradicts; it is kept with a line-by-line
+  check at its top.
 
 Every non-obvious claim below carries an evidence tag:
 
