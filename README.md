@@ -17,6 +17,16 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j$(nproc)
 scripts/reproduce.sh          # re-derives every number below, exits with the failure count
 ```
 
+**Status, 2026-10-25: complete as an engineering exemplar.** The six measurement
+questions on the roadmap are answered, the one-day claims have been re-measured
+over 28 days, CI is green, and every headline number in this file and in `docs/`
+is checked against the artifact it quotes on every push
+(`scripts/check_claims.py`). The open questions that remain — prefix caching,
+the bimodal hardware, a consumer that is not a sum — are listed in
+[docs/ROADMAP.md](docs/ROADMAP.md) and are not scheduled. The measured page:
+**[geoffreywang1117.github.io/High-Performance-Hybrid-Trading-System](https://geoffreywang1117.github.io/High-Performance-Hybrid-Trading-System/)**,
+generated from `results/` with no number typed in.
+
 | Document | What it covers |
 |---|---|
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The fast/slow boundary and why each mechanism is shaped the way it is |
@@ -32,6 +42,7 @@ scripts/reproduce.sh          # re-derives every number below, exits with the fa
 | [docs/API_REFERENCE.md](docs/API_REFERENCE.md) | Types and headers, transcribed from the source |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Failure modes of the current tools, and what each exit code means |
 | [docs/DEBUGGING_GUIDE.md](docs/DEBUGGING_GUIDE.md) | Reference for `core/debug.hpp`, which no binary currently uses |
+| [IMPROVEMENT_PLAN.md](IMPROVEMENT_PLAN.md) | A 2026-10-13 portfolio-level plan, kept with a line-by-line check of its claims against the code |
 | [PROJECT_ENGINEERING_GUIDE.md](PROJECT_ENGINEERING_GUIDE.md) | Handoff: architecture, call chains, provenance of every result, what each change invalidates |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Setup, and the rules that exist because breaking them once produced a wrong result |
 | [CHANGELOG.md](CHANGELOG.md) | What changed, by phase, with the commit and the measurement |
@@ -159,7 +170,7 @@ rather than bracketing each stage twice. 400,000 trades, 658.9 minutes of tape.
 | advisory read + policy | 104.6 ns | 210.3 ns | 580.9 ns | 24.9% |
 | `RiskManager::check_order` | 90.8 ns | 130.3 ns | 290.3 ns | 21.6% |
 | order out to the wire | under floor | under floor | under floor | 6.5% |
-| **end to end** | **420.4 ns** | **1100.9 ns** | **2305.6 ns** | |
+| **end to end** | **420.3 ns** | **1100.9 ns** | **2305.6 ns** | |
 
 Two of the five stages cost less than three times the clock read used to measure
 them, so the table refuses them rather than printing a number. The stage means
@@ -241,7 +252,7 @@ switched off by its owners inside a week.
 Two things came out of building it that the plan did not anticipate. The
 harness's own `rep_spread_pct` is the wrong noise model — two committed runs of
 the same binary seven days apart differ by 45% on `operator new/delete` while
-each claims internal consistency of 1.4% — and the hardware is bimodal, which
+each claims an internal spread under 2% (1.7% and 1.4%) — and the hardware is bimodal, which
 breaks the effect-size bar on six of nine metrics. Both are reported by the tool
 rather than assumed away.
 
@@ -351,17 +362,37 @@ age. Those meet in an awkward place: prefill cost scales with context length, so
 a richer prompt directly buys delay. `titans_context_cost` prices the trade.
 
 First, what a delay costs on its own. The flow heuristic needs no context, so
-scoring it at a range of delivery delays isolates the price of arriving late:
+scoring it at a range of delivery delays isolates the price of arriving late.
+Over all 28 days, every trade of each day, a day as one observation:
 
-| delay | 0 ms | 100 ms | **250 ms** | 1000 ms | 4000 ms |
-|---|---|---|---|---|---|
-| 2024-01-09 | +0.0759 | +0.0409 | **+0.0195** | +0.0086 | +0.0009 |
-| 2024-01-15 | +0.1302 | +0.0769 | **+0.0774** | +0.0287 | +0.0140 |
+| delay | value kept, mean | 95% CI over days | days below half |
+|---|---|---|---|
+| 100 ms | 51.9% | [47.4%, 56.4%] | 12 / 28 |
+| **250 ms** | **30.5%** | **[26.8%, 34.3%]** | **28 / 28** |
+| 500 ms | 23.1% | [18.7%, 27.3%] | 28 / 28 |
+| 1000 ms | 21.2% | [16.8%, 25.6%] | 27 / 28 |
 
-On 2024-01-09, **half the value is gone by 250 ms**. On 2024-01-15, with the
-same settings, more than half is still there at 250 ms and the half-life is
-nearer 500 ms. Value decays inside the 1000 ms horizon on both days; how fast is
-one day's number until it is measured over all 28.
+**Half the value is gone by 250 ms on every one of the 28 days.** The half-life
+— the first measured delay at which the rule keeps half or less — is 16 of 28
+days at 250 ms, 10 at 100 ms and 2 at 50 ms; no day is slower. From
+[`results/context/halflife_28days.txt`](results/context/halflife_28days.txt),
+derived from the 28 whole-day runs in `results/context/decay_28days/`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/img/decay_28days_dark.svg">
+  <img alt="Share of the flow rule's value delivered 250 ms late, one marker per day over 28 days; every marker is below the half line" src="site/img/decay_28days_light.svg" width="760">
+</picture>
+
+*Drawn by `scripts/build_site.py` from `results/context/halflife_28days.json`;
+CI fails if the image and the artifact disagree.*
+
+That sentence was one day's number until 2026-10-25, and for six weeks this
+file said the opposite might be true: a second committed day appeared to keep
+59% at 250 ms. Both artifacts were 300,000-trade prefixes of days with 1.4 and
+2.1 million trades — `--max-rows` has a default — and the label's drift
+correction is a session mean, so a prefix is not a smaller day but a different
+one. The whole day keeps 38% on that date. The rule had already been written
+down for the label audit, two sections below; it had not been applied here.
 
 Then what context costs. llama3.1:8b on an RTX 3090, 400 decision points, the
 same points in every arm, compared by resampling them jointly:
@@ -378,9 +409,8 @@ Across 128× more context no at-context difference is resolved in any of four
 runs; delivered, the 512-trade arm is resolved negative in all four.
 
 There is no interior optimum here to find. At the smallest context the model
-spends 30 ms on prefill and 383 ms on everything else, and on 2024-01-09 that
-floor alone exceeds the half-life before context has bought anything. On
-2024-01-15 it would not. Full
+spends 30 ms on prefill and 383 ms on everything else, and that floor alone
+exceeds the half-life on all 28 days before context has bought anything. Full
 account, including all four runs and the two guards that were both wrong on the
 first attempt, in [docs/CONTEXT_COST.md](docs/CONTEXT_COST.md).
 
@@ -652,6 +682,11 @@ same advisory ages. Only the payload differs:
 |---|---|---|---|---|
 | `decision` | 40.1% | median −0.0102 | 0.0255 | NOT RESOLVED |
 | `parameter` | **89.8%** | median **+0.2426** | **0.0028** | **resolved** |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/img/lanes_dark.svg">
+  <img alt="Informedness of five replays for each payload: shipping the decision scatters around zero, shipping the threshold sits tightly near +0.24" src="site/img/lanes_light.svg" width="760">
+</picture>
 
 The standard deviation is the part worth staring at. Shipping a decision makes
 the outcome depend on when the slow lane happened to wake — a 9× run-to-run
@@ -943,9 +978,15 @@ conda create -n titans -c conda-forge python=3.11 numpy pandas scipy \
 - **Three of 28 days fail the label audit and it is not understood why.** The
   intraday-trend hypothesis was tested and rejected (see the drift sweep above).
   The headline is reported over all days with a sensitivity bound.
-- **The out-of-sample number is an upper bound.** It is measured without
-  advisory staleness. What the live lane achieves through the fast/slow
-  boundary is a different and currently much smaller number.
+- **The out-of-sample number is measured without the lane.** The walk-forward
+  scores the rule with no advisory machinery. The lane, shipping the calibrated
+  threshold rather than the decision, recovers 89.8% of that rule's actions on
+  the one day it has been replayed; the gap is measured, not assumed, and the
+  replay has not been run over all 28 days.
+- **The live-model results are one model on a 300,000-trade prefix of one day.**
+  Part B of `docs/CONTEXT_COST.md` drew its decision points from the first
+  300,000 trades of 2024-01-09. The decay curve it is read against is now
+  measured over 28 whole days; the model arms are not.
 
 ## License
 

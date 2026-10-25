@@ -288,18 +288,18 @@
 </section>
 
 <section class="finding" id="decay">
-  <p class="eyebrow">Roadmap P4 · the price of arriving late</p>
-  <h2>Advice loses its value inside the horizon. How fast depends on the day.</h2>
+  <p class="eyebrow">Roadmap P4 · P6 · the price of arriving late</p>
+  <h2>Half the advice's value is gone by 250 ms, on every one of {{decay.days_used}} days</h2>
   <div class="prose">
-    <p>Score the same flow rule against the trade that is current when its answer would land, rather than the trade it was computed for. No model is involved, so this is the cost of delay alone.</p>
-    <p>On {{decay.days.0.day}}, <strong class="num">{{decay.days.0.by_delay.250.kept_pct|.0f}}%</strong> of the value survives 250 ms. On {{decay.days.1.day}}, with identical settings, <strong class="num">{{decay.days.1.by_delay.250.kept_pct|.0f}}%</strong> does. The project's headline used the first day alone until this page plotted both; the rate now waits on a 28-day measurement.</p>
+    <p>Score the same flow rule against the trade that is current when its answer would land, rather than the trade it was computed for. No model is involved, so this is the cost of delay alone. Every trade of every day — {{decay.trades_total|,}} of them — with a day as one observation.</p>
+    <p>At 250 ms the rule keeps <strong class="num">{{decay.kept250.mean_pct|.1f}}%</strong> of its zero-delay value on average, 95% interval <span class="num">[{{decay.kept250.ci_lo_pct|.1f}}%, {{decay.kept250.ci_hi_pct|.1f}}%]</span> over days, and is below half on <strong class="num">{{decay.kept250.days_below_half}} of {{decay.kept250.days}}</strong> days. The half-life is 250 ms on {{decay.hist.250}} days, 100 ms on {{decay.hist.100}} and 50 ms on {{decay.hist.50}}; the smallest model answer measured below costs {{decay.model_floor_ms}} ms before it has read any context. Until 2026-10-25 this page showed two days that disagreed. Both were 300,000-trade prefixes, and the day that looked slower keeps <span class="num">{{decay.jan15_kept250_pct|.0f}}%</span> once the whole day is read.</p>
   </div>
   <figure class="viz" data-chart="decay">
-    <p class="viz-title">Share of zero-delay informedness still delivered, by delay</p>
+    <p class="viz-title">Share of zero-delay informedness still delivered 250 ms late, by day</p>
     <ul class="legend"></ul>
     <div class="plot"></div>
-    <figcaption>300,000 trades per day, labelled toxic when the price moved {{decay.days.0.threshold_bps}} bps against the aggressor's counterparty within {{decay.days.0.horizon_ms|,}} ms. Delay is on a log scale; markers are measured points and the lines between them are straight. Vertical rules are the measured end-to-end latency of {{decay.model}} on an RTX 3090 with 8 and with 512 trades of context.</figcaption>
-    <p class="source">From <code>results/context/context_cost_llama31_8b.json</code> <code>results/context/decay_2024-01-15.json</code></p>
+    <figcaption>One marker per day, {{decay.days_used}} days of BTCUSDT from 2024-01-08. Labelled toxic when the price moved {{decay.threshold_bps}} bps against the aggressor's counterparty within {{decay.horizon_ms|,}} ms. The band is the 95% percentile-bootstrap interval of the mean over days; the dashed rule is half. {{decay.non_monotone_days}} of the {{decay.days_used}} underlying curves rise somewhere between grid points, which is a property of the day's tape, not of sampling. Hover a day for its whole curve.</figcaption>
+    <p class="source">From <code>results/context/halflife_28days.json</code>, derived from <code>results/context/decay_28days/</code></p>
     <details class="table-view"><summary>Show the data</summary><div class="tbl-wrap"></div></details>
   </figure>
 </section>
@@ -624,78 +624,45 @@
     });
   }
 
-  // ---------- 2. decay ----------
+  // ---------- 2. decay: one marker per day ----------
   function decayChart(fig) {
-    const D = DATA.decay;
-    const series = D.days.map((d, i) => ({ day: d.day, color: i ? "--s2" : "--s1", st: i ? "st2" : "st1", f: i ? "f2" : "f1",
-      pts: d.points.filter((p) => p.delay_ms > 0) }));
-    legend(fig, series.map((s) => ({ key: "line", color: s.color, label: s.day })).concat([
-      { key: "line", color: "--axis", label: `${D.model} latency (measured)` }]));
-    const delays = series[0].pts.map((p) => p.delay_ms);
-    table(fig, ["delay", ...D.days.flatMap((d) => [`${d.day} informedness`, "kept"])],
-      D.days[0].points.map((p, i) => [p.delay_ms + " ms", ...D.days.flatMap((d) => [sgn(d.points[i].informedness, 4), d.points[i].kept_pct.toFixed(1) + "%"])]));
+    const D = DATA.decay, days = D.per_day, K = D.kept250;
+    legend(fig, [
+      { key: "dot", color: "--s1", label: "value kept at 250 ms, one day" },
+      { key: "line", color: "--ink-2", label: `mean ${K.mean_pct.toFixed(1)}% · band is the 95% interval over days` },
+    ]);
+    const kc = (d, k) => d.kept_pct[k] == null ? "—" : d.kept_pct[k].toFixed(1) + "%";
+    table(fig, ["day", "trades", "informedness at 0 ms", "kept 100 ms", "kept 250 ms", "kept 500 ms", "kept 1 s", "half-life"],
+      days.map((d) => [d.day, grp(d.trades), sgn(d.i0, 4), kc(d, "100"), kc(d, "250"), kc(d, "500"), kc(d, "1000"),
+        d.half_life_ms == null ? "not within 4 s" : d.half_life_ms + " ms"]));
 
     mount(fig, (plot, W) => {
-      const m = { l: 46, r: 18, t: 40, b: 36 }, H = Math.max(260, Math.min(340, W * 0.48));
+      const m = { l: 46, r: 18, t: 16, b: 40 }, H = Math.max(240, Math.min(320, W * 0.42));
       const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img",
-        "aria-label": "Share of informedness kept as delivery delay grows, two days" }, plot);
-      const x = logs(18, 5200, m.l, W - m.r), y = lin(0, 110, H - m.b, m.t);
+        "aria-label": `Share of informedness kept at 250 ms, one marker per day, ${days.length} days; below half on ${K.days_below_half}` }, plot);
+      const x = lin(-0.5, days.length - 0.5, m.l, W - m.r), y = lin(0, 100, H - m.b, m.t);
       yGrid(root, [0, 25, 50, 75, 100], y, m.l, W - m.r, (t) => t + "%");
+      svg("line", { x1: m.l, x2: W - m.r, y1: y(50), y2: y(50), stroke: "var(--ink-2)", "stroke-width": 1, "stroke-dasharray": "4 4" }, root);
+      text(root, W - m.r, y(50) - 6, "half", "lbl mid", "end");
+      svg("rect", { class: "wash1", x: m.l, y: y(K.ci_hi_pct), width: W - m.l - m.r, height: y(K.ci_lo_pct) - y(K.ci_hi_pct) }, root);
+      svg("line", { x1: m.l, x2: W - m.r, y1: y(K.mean_pct), y2: y(K.mean_pct), stroke: "var(--ink-2)", "stroke-width": 2 }, root);
+      text(root, m.l + 6, y(K.mean_pct) - 7, `mean ${K.mean_pct.toFixed(1)}%`, "lbl mid", "start");
       svg("line", { class: "base", x1: m.l, x2: W - m.r, y1: y(0), y2: y(0) }, root);
-      const tickSet = W < 520 ? [25, 100, 500, 2000] : delays;
-      xTicks(root, tickSet, x, H - m.b, (t) => (t >= 1000 ? t / 1000 + " s" : t + " ms"));
-      text(root, W - m.r, y(50) - 6, "half", "lbl", "end");
-
-      // measured model latencies
-      const marks = [D.by_context["8"], D.by_context["512"]];
-      marks.forEach((a, i) => {
-        const px = x(a.total_ms);
-        svg("line", { class: "ref", x1: px, x2: px, y1: m.t - 4, y2: H - m.b }, root);
-        const label = `${a.context_trades} trades · ${grp(a.total_ms)} ms`;
-        text(root, px + (i ? -6 : 6), m.t - 12 - (i ? 0 : 14), label, "lbl mid", i ? "end" : "start");
-      });
-
-      for (const s of series) {
-        const d = s.pts.map((p, i) => `${i ? "L" : "M"}${x(p.delay_ms)},${y(p.kept_pct)}`).join(" ");
-        svg("path", { d, fill: "none", class: s.st, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, root);
-      }
-      const dots = svg("g", {}, root);
-      for (const s of series) for (const p of s.pts) {
-        svg("circle", { cx: x(p.delay_ms), cy: y(p.kept_pct), r: 6, class: "surf" }, dots);
-        svg("circle", { cx: x(p.delay_ms), cy: y(p.kept_pct), r: 4, class: s.f }, dots);
-      }
-      // label the 250 ms points, the story's two numbers
-      series.forEach((s, i) => {
-        const p = s.pts.find((q) => q.delay_ms === 250);
-        text(root, x(250) + 9, y(p.kept_pct) + (i ? -9 : 16), Math.round(p.kept_pct) + "%", "lbl strong", "start");
-      });
-
-      // crosshair snapping to measured delays
-      const tip = tipper(plot);
-      const cross = svg("line", { class: "cross", y1: m.t, y2: H - m.b, x1: 0, x2: 0 }, root);
-      const overlay = svg("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0,
-        "aria-label": "Move across the chart to read both days at each delay" }, root);
-      let idx = 0;
-      const place = (i) => {
-        idx = Math.max(0, Math.min(delays.length - 1, i));
-        const dx = x(delays[idx]);
-        cross.setAttribute("x1", dx); cross.setAttribute("x2", dx); cross.classList.add("on");
-        const top = Math.min(...series.map((s) => y(s.pts[idx].kept_pct)));
-        tip.show(dx, top, `${delays[idx]} ms after the decision`,
-          series.map((s) => ({ color: s.color, value: `${s.pts[idx].kept_pct.toFixed(1)}%`, label: `${s.day} · J ${sgn(s.pts[idx].informedness, 4)}` })));
-      };
-      overlay.addEventListener("pointermove", (ev) => {
-        const px = ev.clientX - root.getBoundingClientRect().left;
-        let best = 0, bd = Infinity;
-        delays.forEach((v, i) => { const dd = Math.abs(x(v) - px); if (dd < bd) { bd = dd; best = i; } });
-        place(best);
-      });
-      overlay.addEventListener("pointerleave", () => { tip.hide(); cross.classList.remove("on"); });
-      overlay.addEventListener("focus", () => place(idx));
-      overlay.addEventListener("blur", () => { tip.hide(); cross.classList.remove("on"); });
-      overlay.addEventListener("keydown", (ev) => {
-        if (ev.key === "ArrowRight") { place(idx + 1); ev.preventDefault(); }
-        if (ev.key === "ArrowLeft") { place(idx - 1); ev.preventDefault(); }
+      const ax = svg("g", { class: "ax" }, root), every = W < 520 ? 9 : 7;
+      days.forEach((d, i) => { if (i % every === 0 || i === days.length - 1) text(ax, x(i), H - m.b + 18, d.day.slice(5), "lbl", "middle"); });
+      const tip = tipper(plot), g = svg("g", {}, root);
+      days.forEach((d, i) => {
+        const cx = x(i), cy = y(Math.max(0, Math.min(100, d.kept_pct["250"])));
+        svg("circle", { cx, cy, r: 6.5, class: "surf" }, g);
+        svg("circle", { cx, cy, r: 4.5, class: "f1" }, g);
+        hit(g, "circle", { cx, cy, r: 12 }, (px, py) => tip.show(px, py, `${d.day} · ${grp(d.trades)} trades`, [
+            { color: "--s1", value: kc(d, "250"), label: "kept at 250 ms" },
+            { value: kc(d, "100"), label: "kept at 100 ms" },
+            { value: kc(d, "500"), label: "kept at 500 ms" },
+            { value: kc(d, "1000"), label: "kept at 1 s" },
+            { value: sgn(d.i0, 4), label: "informedness at 0 ms" },
+            { value: d.half_life_ms == null ? "> 4 s" : d.half_life_ms + " ms", label: "half-life" }]),
+          () => tip.hide(), `${d.day}: ${kc(d, "250")} kept at 250 ms, half-life ${d.half_life_ms} ms`);
       });
     });
   }

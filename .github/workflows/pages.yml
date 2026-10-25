@@ -15,7 +15,7 @@ name: Demo page
 
 on:
   push:
-    branches: ["main", "demo-site"]
+    branches: ["main"]
   pull_request:
     branches: ["main"]
   workflow_dispatch:

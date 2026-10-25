@@ -10,7 +10,8 @@ charts written by hand would be the same defect with more surface area.
 
 So this page has no numbers in it. `site/template.html` holds layout, copy and
 chart code; every value is read here from a file under `results/`, and each
-figure names the files it came from. `--check` rebuilds in memory and fails when
+figure names the files it came from. The same data also draws the static SVGs the
+README embeds (site/img/). `--check` rebuilds in memory and fails when
 `site/index.html` no longer matches, which is how CI notices that a result
 changed and the page did not.
 
@@ -94,37 +95,41 @@ def lanes() -> dict:
 
 
 def decay() -> dict:
-    days = []
-    for rel, day in (("results/context/context_cost_llama31_8b.json", None),
-                     ("results/context/decay_2024-01-15.json", "2024-01-15")):
-        d = _json(rel)
-        if day is None:
-            # This run's day is recorded in its transcript, not in its JSON.
-            t = _read("results/context/context_cost_llama31_8b.txt")
-            day = _one(r"aggTrades-(\d{4}-\d{2}-\d{2})\.csv", t, "results/context/context_cost_llama31_8b.txt").group(1)
-        pts = d["decay"]
-        zero = next(p for p in pts if p["delay_ms"] == 0)["informedness"]
-        points = [{"delay_ms": p["delay_ms"],
-                   "informedness": p["informedness"],
-                   "kept_pct": 100.0 * p["informedness"] / zero} for p in pts]
-        days.append({
-            "day": day,
-            "threshold_bps": d["threshold_bps"],
-            "horizon_ms": d["horizon_ms"],
-            "points": points,
-            "by_delay": {str(q["delay_ms"]): q for q in points},
-        })
-    arms = [{"context_trades": a["context_trades"], "total_ms": a["total_ms"],
-             "prefill_ms": a["prefill_ms"]}
-            for a in _json("results/context/context_cost_llama31_8b.json")["arms"]]
+    """The 28-day freshness decay (ROADMAP P6), and the model arms it is read against."""
+    rel = "results/context/halflife_28days.json"
+    h = _json(rel)
+    if h.get("schema") != "titans.halflife.v1" or h["days_used"] < 5:
+        raise ArtifactError(f"{rel}: not a titans.halflife.v1 summary over at least 5 days")
+    per_day = [{
+        "day": d["day"], "trades": d["trades"], "i0": d["i0"],
+        "kept_pct": {k: (100.0 * v if v is not None else None) for k, v in d["kept"].items()},
+        "half_life_ms": d["half_life_ms"], "monotone": d["monotone"],
+    } for d in h["per_day"]]
+    kept = {k: {"mean_pct": 100.0 * v["mean"], "ci_lo_pct": 100.0 * v["ci_lo"], "ci_hi_pct": 100.0 * v["ci_hi"],
+                "median_pct": 100.0 * v["median"], "days_below_half": v["days_below_half"], "days": v["days"]}
+            for k, v in h["kept"].items()}
+    jan15 = next((d for d in per_day if d["day"] == "2024-01-15"), None)
+    if jan15 is None:
+        raise ArtifactError(f"{rel}: 2024-01-15 missing; the page names that day")
+    hist = h["half_life"]["histogram"]
+    rel_ctx = "results/context/context_cost_llama31_8b.json"
+    ctx = _json(rel_ctx)
+    arms = [{"context_trades": a["context_trades"], "total_ms": a["total_ms"], "prefill_ms": a["prefill_ms"]}
+            for a in ctx["arms"]]
     return {
-        "days": days,
-        "model": _json("results/context/context_cost_llama31_8b.json")["model"],
-        "arms": arms,
+        "days": h["days"], "days_used": h["days_used"], "trades_total": h["trades_total"],
+        "threshold_bps": h["threshold_bps"], "horizon_ms": h["horizon_ms"],
+        "kept": kept, "kept250": kept["250"],
+        "hist": {"50": hist.get("50", 0), "100": hist.get("100", 0), "250": hist.get("250", 0)},
+        "half_life_median_ms": h["half_life"]["median_ms"], "half_life_max_ms": h["half_life"]["max_ms"],
+        "days_at_or_below_floor": h["half_life"]["days_at_or_below_model_floor"],
+        "model_floor_ms": h["half_life"]["model_floor_ms"],
+        "non_monotone_days": h["non_monotone_days"],
+        "jan15_kept250_pct": jan15["kept_pct"]["250"],
+        "per_day": per_day,
+        "model": ctx["model"], "arms": arms,
         "by_context": {str(a["context_trades"]): a for a in arms},
-        "sources": ["results/context/context_cost_llama31_8b.json",
-                    "results/context/context_cost_llama31_8b.txt",
-                    "results/context/decay_2024-01-15.json"],
+        "sources": [rel, "results/context/decay_28days/", rel_ctx],
     }
 
 
@@ -298,6 +303,111 @@ def refusals() -> list:
 
 
 # ---------------------------------------------------------------------------
+# Static SVGs for the README. GitHub renders an <img> without scripts or the
+# page's stylesheet, so these are drawn here, in both themes, from the same data
+# the page uses, and --check covers them: a results file that changes without a
+# rebuild fails CI whether it is the page or a README image that went stale.
+# ---------------------------------------------------------------------------
+
+IMG_DIR = ROOT / "site" / "img"
+PALETTE = {
+    "light": dict(surface="#fcfcfb", ink="#0b0b0b", ink2="#52514e", muted="#898781", grid="#e1e0d9", axis="#c3c2b7", s1="#2a78d6", s2="#eb6834"),
+    "dark": dict(surface="#1a1a19", ink="#ffffff", ink2="#c3c2b7", muted="#898781", grid="#2c2c2a", axis="#383835", s1="#3987e5", s2="#d95926"),
+}
+FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def _esc(t: str) -> str:
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _sgn(v: float, d: int) -> str:
+    return (("+" if v >= 0 else "−") + f"{abs(v):.{d}f}")
+
+
+def _lin(d0, d1, r0, r1):
+    return lambda v: r0 + (v - d0) / (d1 - d0) * (r1 - r0)
+
+
+def _text(x, y, s, cls="", anchor="start", extra=""):
+    c = f' class="{cls}"' if cls else ""
+    return f'<text x="{x:.1f}" y="{y:.1f}"{c} text-anchor="{anchor}"{extra}>{_esc(s)}</text>'
+
+
+def _doc(w, h, title, body, p) -> str:
+    style = (f"<style>text{{font-family:{FONT};font-size:12px;fill:{p['muted']};font-variant-numeric:tabular-nums}}"
+             f".strong{{fill:{p['ink']};font-weight:600}}.mid{{fill:{p['ink2']}}}"
+             f".grid{{stroke:{p['grid']};stroke-width:1}}.axis{{stroke:{p['axis']};stroke-width:1}}"
+             f".half{{stroke:{p['ink2']};stroke-width:1;stroke-dasharray:4 4}}</style>")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="t">'
+            f'<title id="t">{_esc(title)}</title><rect width="100%" height="100%" fill="{p["surface"]}" rx="6"/>{style}{body}</svg>\n')
+
+
+def svg_decay(D: dict, theme: str) -> str:
+    p = PALETTE[theme]
+    days, K = D["per_day"], D["kept250"]
+    W, H, m = 760, 300, dict(l=52, r=20, t=36, b=44)
+    x = _lin(-0.5, len(days) - 0.5, m["l"], W - m["r"]); y = _lin(0, 100, H - m["b"], m["t"])
+    b = [_text(m["l"], 20, f"Share of the flow rule's value delivered 250 ms late, per day ({D['days_used']} days)", "strong")]
+    for t in (0, 25, 50, 75, 100):
+        b.append(f'<line class="grid" x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(t):.1f}" y2="{y(t):.1f}"/>')
+        b.append(_text(m["l"] - 8, y(t) + 4, f"{t}%", "", "end"))
+    b.append(f'<line class="half" x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(50):.1f}" y2="{y(50):.1f}"/>')
+    b.append(_text(W - m["r"], y(50) - 6, "half", "mid", "end"))
+    b.append(f'<rect x="{m["l"]}" y="{y(K["ci_hi_pct"]):.1f}" width="{W - m["l"] - m["r"]}" height="{y(K["ci_lo_pct"]) - y(K["ci_hi_pct"]):.1f}" fill="{p["s1"]}" fill-opacity="0.12"/>')
+    b.append(f'<line x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(K["mean_pct"]):.1f}" y2="{y(K["mean_pct"]):.1f}" stroke="{p["ink2"]}" stroke-width="2"/>')
+    b.append(_text(m["l"] + 6, y(K["mean_pct"]) - 7, f"mean {K['mean_pct']:.1f}%  [{K['ci_lo_pct']:.1f}%, {K['ci_hi_pct']:.1f}%] over days", "mid"))
+    b.append(f'<line class="axis" x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
+    for i, d in enumerate(days):
+        if i % 7 == 0 or i == len(days) - 1:
+            mo, da = int(d["day"][5:7]), int(d["day"][8:10])
+            b.append(_text(x(i), H - m["b"] + 18, f"{MONTHS[mo - 1]} {da}", "", "middle"))
+    for i, d in enumerate(days):
+        cx, cy = x(i), y(d["kept_pct"]["250"])
+        b.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="6.5" fill="{p["surface"]}"/>')
+        b.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="4.5" fill="{p["s1"]}"><title>{d["day"]}: {d["kept_pct"]["250"]:.1f}% kept at 250 ms, half-life {d["half_life_ms"]} ms</title></circle>')
+    b.append(_text(W - m["r"], H - 8, f"below half on {K['days_below_half']} of {K['days']} days · results/context/halflife_28days.json", "", "end"))
+    return _doc(W, H, f"Share of the flow rule's informedness still delivered 250 ms late, one marker per day; below half on {K['days_below_half']} of {K['days']} days", "".join(b), p)
+
+
+def svg_lanes(L: dict, theme: str) -> str:
+    p = PALETTE[theme]
+    rows = [("decision", "ships the decision", p["s1"]), ("parameter", "ships the threshold", p["s2"])]
+    W, band, m = 760, 56, dict(l=150, r=20, t=40, b=40)
+    H = m["t"] + band * len(rows) + m["b"]
+    x = _lin(-0.05, 0.30, m["l"], W - m["r"])
+    b = [_text(m["l"] - 130, 20, "Informedness of five replays, by what the slow lane ships", "strong")]
+    for t in (-0.05, 0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30):
+        b.append(f'<line class="grid" x1="{x(t):.1f}" x2="{x(t):.1f}" y1="{m["t"]}" y2="{H - m["b"]}"/>')
+        b.append(_text(x(t), H - m["b"] + 18, "0" if t == 0 else _sgn(t, 2), "", "middle"))
+    b.append(f'<line class="axis" x1="{x(0):.1f}" x2="{x(0):.1f}" y1="{m["t"]}" y2="{H - m["b"]}"/>')
+    for i, (key, name, col) in enumerate(rows):
+        d = L[key]; cy = m["t"] + band * i + band / 2
+        b.append(_text(m["l"] - 12, cy + 4, name, "mid", "end"))
+        mx = x(d["median"])
+        b.append(f'<line x1="{mx:.1f}" x2="{mx:.1f}" y1="{cy - 16:.1f}" y2="{cy + 16:.1f}" stroke="{p["ink2"]}" stroke-width="2" stroke-linecap="round"/>')
+        label = f"median {_sgn(d['median'], 4)} · {d['agreement_pct']:.1f}% of ideal actions on the right trade"
+        anchor = "end" if d["median"] > 0.15 else "start"
+        b.append(_text(mx + (-8 if anchor == "end" else 8), cy - 21, label, "", anchor))
+        for j, v in enumerate(d["runs"]):
+            cx, jy = x(v), cy + (j - 2) * 3
+            b.append(f'<circle cx="{cx:.1f}" cy="{jy:.1f}" r="6.5" fill="{p["surface"]}"/>')
+            b.append(f'<circle cx="{cx:.1f}" cy="{jy:.1f}" r="4.5" fill="{col}"><title>{name}, run {j + 1}: {_sgn(v, 4)}</title></circle>')
+    b.append(_text(W - m["r"], H - 6, "results/lanes/advisory_{decision,parameter}_2024-01-15.txt", "", "end"))
+    return _doc(W, H, "Informedness of five independent replays for each payload the slow lane ships; shipping the threshold is higher and far tighter", "".join(b), p)
+
+
+def images(data: dict) -> dict:
+    """Published path (relative to the repository) -> SVG text."""
+    out = {}
+    for theme in ("light", "dark"):
+        out[f"site/img/decay_28days_{theme}.svg"] = svg_decay(data["decay"], theme)
+        out[f"site/img/lanes_{theme}.svg"] = svg_lanes(data["lanes"], theme)
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Assembly
 # ---------------------------------------------------------------------------
 
@@ -382,17 +492,29 @@ def main() -> int:
               file=sys.stderr)
         return 2
 
+    imgs = images(data)
     if args.check:
+        stale = []
         current = OUTPUT.read_text() if OUTPUT.exists() else ""
         if current != page:
-            print("site/index.html is stale: a results file or the template changed and the page "
-                  "was not rebuilt. Run: python3 scripts/build_site.py", file=sys.stderr)
+            stale.append("site/index.html")
+        for rel, body in imgs.items():
+            f = ROOT / rel
+            if not f.exists() or f.read_text() != body:
+                stale.append(rel)
+        if stale:
+            print("stale: " + ", ".join(stale) + " -- a results file or the template changed and the "
+                  "outputs were not rebuilt. Run: python3 scripts/build_site.py", file=sys.stderr)
             return 1
-        print("site/index.html matches the committed results")
+        print(f"site/index.html and {len(imgs)} README images match the committed results")
         return 0
 
     OUTPUT.write_text(page)
     print(f"wrote {OUTPUT.relative_to(ROOT)} ({len(page):,} bytes) from results/ at {data['results_commit']}")
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
+    for rel, body in imgs.items():
+        (ROOT / rel).write_text(body)
+        print(f"wrote {rel} ({len(body):,} bytes)")
     if args.fragment:
         args.fragment.write_text(render(data, fragment=True))
         print(f"wrote {args.fragment}")
