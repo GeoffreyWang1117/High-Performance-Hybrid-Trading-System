@@ -327,3 +327,38 @@ jobs:
           int main() { return helper() - 1; }
           EOF
           g++ -std=c++20 -Iinclude /tmp/tu1.cpp /tmp/tu2.cpp -o /tmp/odr_test -pthread
+
+  claims-match-artifacts:
+    # Every headline number in README.md and docs/*.md is checked against the
+    # results/ file it quotes (ROADMAP Q1). Five defects between 2026-09-09 and
+    # 2026-10-25 had one shape -- prose disagreeing with its artifact -- while
+    # one table was machine-checked. Now every headline table is, and the
+    # checker is run against a planted edit, so a check that cannot fail is
+    # itself a failure.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every headline number matches the artifact it quotes
+        run: python3 scripts/check_claims.py
+      - name: The check fails on a planted edit
+        run: python3 scripts/check_claims.py --self-test
+      - name: The README latency table matches its artifact
+        run: python3 scripts/check_readme_table.py README.md results/benchmark_GW-X570-Taichi_20260830_readme.json
+      - name: The 28-day decay summary re-derives from the committed per-day runs
+        run: |
+          python3 scripts/decay_halflife.py --json /tmp/hl.json --txt /tmp/hl.txt > /dev/null
+          python3 - <<'PY'
+          import json
+          a = json.load(open("/tmp/hl.json")); b = json.load(open("results/context/halflife_28days.json"))
+          for k in ("kept", "half_life", "days", "days_used", "trades_total"):
+              assert a[k] == b[k], k
+          print("halflife_28days.json re-derives from results/context/decay_28days/")
+          PY
+      - name: The Docker runtime image copies every tool
+        # The image shipped seven of fourteen tools for six weeks (ROADMAP Q3).
+        run: |
+          built=$(grep -rhoE 'add_executable\((titans_[a-z_]+)' CMakeLists.txt src/ | sed 's/.*(//' | grep -v '^titans_tests$' | sort -u)
+          copied=$(grep -oE '/build/build/titans_[a-z_]+ ' Dockerfile | sed 's|.*/||; s/ $//' | sort -u)
+          missing=$(comm -23 <(echo "$built") <(echo "$copied"))
+          if [ -n "$missing" ]; then echo "::error::Dockerfile does not COPY: $missing"; exit 1; fi
+          echo "Dockerfile copies all $(echo "$built" | wc -l) tools"

@@ -495,8 +495,13 @@ tautology its own reviewers flagged.
 
 ## After P5 — what to do next, and in what order
 
-**Status: PLANNED. Written 2026-09-16, after the machine was rebuilt from a cold
-restart and the repository was re-audited.**
+**Status, 2026-10-25: Tier 0 is done (Q0 on 2026-09-17, Q1–Q3 on 2026-10-25) and
+P6 is done. P7–P11 are not scheduled. The repository is complete as an
+engineering exemplar — see the status block at the top of `README.md` — and
+these items stay listed so that the open questions are visible, not because
+anyone is working on them.** Written 2026-09-16, after the machine was rebuilt
+from a cold restart and the repository was re-audited; status lines added as
+each item closed.
 
 P0–P5 are done, and the same ordering rule applies to what comes next: a
 measurement this repository already produced outranks a technique that sounds
@@ -516,6 +521,8 @@ line-wrapped message line by line. The fix was verified by running the extracted
 steps locally under `bash -e`, not yet on GitHub. *Done when* `main` is green on
 GitHub and the job's steps all show `success`. Also: `actions/checkout@v4` and
 `upload-artifact@v4` run on the deprecated Node 20 runtime and warn on every run.
+*Done 2026-09-17:* run 35269558503, seven jobs green, every refusal gate executed
+rather than skipped — the first green run since `fc3c653` (2026-08-16).
 
 **Q1. Check the prose against the artifacts, everywhere.** The four defects found
 between 2026-09-09 and 2026-09-16 have one shape: a document or an assertion
@@ -526,6 +533,15 @@ figure functions drawing constants. Exactly one table is machine-checked today
 and in `docs/{FRESHNESS,LATENCY,REGRESSION,SELECTION,CONTEXT_COST,SUBSET}.md` is
 checked against the `results/` file it quotes, in CI, and a planted edit to either
 side fails the build.
+*Done 2026-10-25:* `scripts/check_claims.py` holds a manifest of every headline
+number in those seven documents, compares each at the precision the document
+printed, lists the numbers it cannot check against any committed field, and runs
+in the `claims-match-artifacts` CI job together with `--self-test`, which plants
+a one-unit edit in each document and requires the checker to notice. Its first
+run found five disagreements: three cells of the tick-to-trade end-to-end table
+quoted the tool's transcript where its JSON rounds differently (see Q3), and the
+"within-run spread claimed" column in `docs/REGRESSION.md` mixed figures from two
+different runs.
 
 **Q2. Stop `reproduce.sh` rewriting tracked artifacts.** Two stages still do:
 `results/context/decay_2024-01-15.json` and
@@ -533,6 +549,9 @@ side fails the build.
 to `/tmp` for exactly this reason, one of them after it destroyed the file the
 README cited. *Done when* `git status --short results/` is empty after
 `reproduce.sh --with-data --with-walkforward`.
+*Done 2026-10-25:* both stages write to `/tmp` and compare what they re-derived
+against the committed artifact; the decay stage also runs the whole day rather
+than `--max-rows 300000` (see P6).
 
 **Q3. Build and runtime hazards with known causes.** `gtest_discover_tests` turns
 the suite's stdout into 234 ctest entries when GoogleTest is installed; the Docker
@@ -540,6 +559,16 @@ runtime image ships none of the P1–P5 tools; `results/latency/*.json` records
 `build_flags: "unrecorded"` and `tsc_ghz: 0`; `titans_engine` catches SIGTERM and
 does not exit. Each is small. *Done when* each has a test or a CI step that would
 catch its return.
+*Status 2026-10-25:* `gtest_discover_tests` replaced by one `add_test` — fixed.
+Docker image now copies all fourteen tools and a CI step diffs the `COPY` list
+against the build targets — fixed. `titans_engine` and SIGTERM — fixed: the cause
+was `ShadowEngine::start()` in Live mode running the event loop itself, so the
+flag the handler set was never read; `run_live` now also watches that flag, and
+`timeout 4 ./build/titans_engine` exits 124 instead of needing `-k`. Still open:
+`results/latency/*.json` records `build_flags: "unrecorded"` and `tsc_ghz: 0`.
+New, found by Q1: `titans_ticktotrade` prints three end-to-end means one unit
+higher in its transcript than in its JSON (420.4/441.7/9152.1 vs
+420.3/441.5/9152.0); the docs now quote the JSON and `docs/LATENCY.md` says so.
 
 ### Tier 1 — open measurement questions
 
@@ -554,6 +583,14 @@ conclusion drawn from one day, and this is the same shape. Needs no model:
 `titans_context_cost --skip-model` per day, a day as one observation.
 *Done when* the half-life is reported with an interval over 28 days, and README
 and `docs/CONTEXT_COST.md` say what that interval supports.
+*Done 2026-10-25:* over 28 whole days the rule keeps 30.5% [26.8%, 34.3%] of its
+value at 250 ms and is below half on 28 of 28; the half-life is 250 ms on 16
+days, 100 ms on 10 and 50 ms on 2, never longer. The headline stands. What was
+wrong was the qualification: both earlier artifacts were 300,000-trade prefixes
+(`--max-rows` defaults to 400,000), and on the whole day 2024-01-15 keeps 38%,
+not 59%. `scripts/decay_halflife.py` now refuses a run whose loaded count is not
+its manifest's row count. Artifacts: `results/context/decay_28days/`,
+`results/context/halflife_28days.{json,txt}`.
 
 **P7. Separate "context is expensive" from "this serving stack recomputes it."**
 P4 found that more context bought nothing and cost freshness, on Ollama, which

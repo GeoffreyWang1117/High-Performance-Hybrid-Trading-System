@@ -133,6 +133,14 @@ prefix's mean and leaves the local trend standing. Aggressor-side AUC is 0.5012
 over a full day and 0.6979 over its first 20,000 trades, which is leakage the
 audit rejects. `--max-rows` is for smoke tests.
 
+The cap is also a default. `titans_context_cost --max-rows` is 400,000 unless
+you pass it, and every decay curve committed before 2026-10-25 was a
+300,000-trade prefix read as a day — including the one that, on 2026-09-16, was
+used to *qualify* the half-life claim. Whole days say the claim was right and the
+qualification was the prefix talking. `scripts/decay_halflife.py` refuses a run
+whose loaded trade count is not its manifest's row count; do the same in anything
+new that averages over days.
+
 ### 7. A number in prose names its artifact, and scripts do not write over artifacts
 
 The README's latency table was taken from a committed benchmark file, and
@@ -145,8 +153,11 @@ then cited a file that did not contain it, and nothing noticed for ten days.
 - A script stage writes to `/tmp` unless producing that artifact is the point of
   the stage. Four stages of `reproduce.sh` do this, each with a comment saying
   why.
-- `scripts/check_readme_table.py` checks the README table against its artifact.
-  Tables in `docs/` have no such check yet.
+- `scripts/check_claims.py` checks every headline number in `README.md` and in
+  `docs/` against the artifact it quotes, in CI, at the precision the document
+  printed, and lists the numbers it cannot check against any committed field.
+  `check_readme_table.py` covers the latency table. Both run against a planted
+  edit (`--self-test`), because a check that cannot fail is not a check.
 
 ### 8. Null results ship, next to the prediction they falsified
 
@@ -198,7 +209,10 @@ under ThreadSanitizer and AddressSanitizer, checks that every header compiles on
 its own, and runs the benchmark self-check. It asserts three refusals (the LLM
 experiment with no backend, and both figure scripts with no measured input),
 that benchmark results carry their `caveats` block, that the README latency
-table matches its artifact, and three regression-gate behaviours.
+table matches its artifact, and three regression-gate behaviours. A separate job
+checks every headline number in the README and `docs/` against its artifact,
+that the 28-day decay summary re-derives from its per-day runs, and that the
+Docker image copies every tool.
 `scripts/reproduce.sh` additionally asserts that `titans_engine` refuses an
 unreadable `--config`.
 
@@ -210,8 +224,8 @@ own quiet machine against `results/benchmark_history/local/`.
 ### Adding a tool
 
 A new binary under `src/tools/` also needs: a target in `CMakeLists.txt`; a row
-in the README's target table; an entry in the `Dockerfile` runtime `COPY` list,
-which is currently five tools behind; a `reproduce.sh` stage if it produces a
+in the README's target table; an entry in the `Dockerfile` runtime `COPY` list
+(CI fails when a build target is missing from it); a `reproduce.sh` stage if it produces a
 claim; and documented exit codes.
 
 ---

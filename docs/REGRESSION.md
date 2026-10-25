@@ -43,11 +43,16 @@ of them together, so the number they agree on is not evidence about the next
 process. Concretely, from the two benchmark runs committed in this repository,
 same binary, same host, seven days apart:
 
-| metric | 30 Aug | 6 Sep | change | within-run spread claimed |
+| metric | 30 Aug | 6 Sep | change | within-run spread claimed, 30 Aug / 6 Sep |
 |---|---|---|---|---|
-| `operator new/delete` | 11.31 ns | 16.34 ns | **+45%** | 1.4% |
-| `EventBus::publish` (auto) | 56.82 ns | 67.28 ns | +18% | 0.3% |
-| `ObjectPool::deallocate` | 1.58 ns | 1.30 ns | −18% | 5.5% |
+| `operator new/delete` | 11.31 ns | 16.34 ns | **+45%** | 1.7% / 1.4% |
+| `EventBus::publish` (auto) | 56.82 ns | 67.28 ns | +18% | 0.3% / 0.3% |
+| `ObjectPool::deallocate` | 1.58 ns | 1.30 ns | −18% | 5.5% / 1.2% |
+
+*The last column used to show one figure per row, and the figures came from
+different runs — 1.4% was 6 September's spread for `operator new/delete`, 5.5%
+was 30 August's for `deallocate`. Both runs are now shown; the argument does not
+change, since every one of the six is far below the between-run change.*
 
 A run reported itself internally consistent to 1.4% while sitting 45% away from
 the same binary's median. That is not a lower bound being conservative; it is a

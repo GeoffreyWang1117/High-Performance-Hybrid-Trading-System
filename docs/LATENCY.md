@@ -126,10 +126,18 @@ README, which *was* measured both ways.
 
 | | mean | p50 | p99 | p99.9 |
 |---|---|---|---|---|
-| service | 420.4 ns | 371.5 ns | 1100.9 ns | 2305.6 ns |
-| corrected | 441.7 ns | 371.5 ns | 1364.4 ns | 4348.0 ns |
-| response | 9152.1 ns | 809.1 ns | **78909.6 ns** | 378285.5 ns |
+| service | 420.3 ns | 371.5 ns | 1100.9 ns | 2305.6 ns |
+| corrected | 441.5 ns | 371.5 ns | 1364.4 ns | 4348.0 ns |
+| response | 9152.0 ns | 809.1 ns | **78909.6 ns** | 378285.5 ns |
 | queueing | 8731.7 ns | 333.8 ns | 78909.6 ns | 378285.5 ns |
+
+*Three means in this table read 420.4, 441.7 and 9152.1 in the tool's transcript
+(`results/latency/ticktotrade_2024-01-15.txt`) and 420.3, 441.5 and 9152.0 in
+its JSON (`ticktotrade_2024-01-15.json`), from the same run. The two output
+paths round differently by one unit in the last place; every other cell agrees.
+The table quotes the JSON, which is what `scripts/check_claims.py` checks it
+against, and the disagreement is recorded in `docs/ROADMAP.md` Q3 rather than
+smoothed over.*
 | *host floor (control)* | *603.6 ns* | *under floor* | *3595.1 ns* | *16489.5 ns* |
 
 - **service** is handler work: last stamp minus first stamp. A closed-loop
