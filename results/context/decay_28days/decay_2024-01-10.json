@@ -1,0 +1,24 @@
+{
+  "schema": "titans.context_cost.v1",
+  "model": "",
+  "skip_model": true,
+  "num_ctx": 16384,
+  "points": 0,
+  "threshold_bps": 2,
+  "horizon_ms": 1000,
+  "truncated": false,
+  "degenerate_arms": 0,
+  "decay": [
+    {"delay_ms": 0, "informedness": 0.024554, "action_rate": 0.0416847, "scorable": 0.999987},
+    {"delay_ms": 25, "informedness": 0.0198506, "action_rate": 0.0329252, "scorable": 0.999987},
+    {"delay_ms": 50, "informedness": 0.0167314, "action_rate": 0.0324627, "scorable": 0.999987},
+    {"delay_ms": 100, "informedness": 0.0055441, "action_rate": 0.0290991, "scorable": 0.999987},
+    {"delay_ms": 250, "informedness": 0.00197708, "action_rate": 0.0258098, "scorable": 0.999986},
+    {"delay_ms": 500, "informedness": -0.00111588, "action_rate": 0.0236637, "scorable": 0.999985},
+    {"delay_ms": 1000, "informedness": 0.00132196, "action_rate": 0.0236964, "scorable": 0.999984},
+    {"delay_ms": 2000, "informedness": 0.00220824, "action_rate": 0.023495, "scorable": 0.999983},
+    {"delay_ms": 4000, "informedness": 0.00036751, "action_rate": 0.0241356, "scorable": 0.99998}
+  ],
+  "arms": [
+  ]
+}

@@ -1,0 +1,28 @@
+CONTEXT LENGTH AS A FRESHNESS COST
+  Loading data/raw/BTCUSDT-aggTrades-2024-01-24.csv
+  1399264 trades, 1399231 labelled, 8.09% toxic at 2.0 bps / 1000 ms
+  reference policy: trailing flow over 50 trades, warn above 3.9555
+
+PART A -- ACCURACY AGAINST DELIVERY DELAY
+  The flow heuristic needs no context at all, so this is the price
+  of arriving late and nothing else. Every model arm below is read
+  against this line.
+
+     delay informedness  action rate     scored   unscorable
+  ------------------------------------------------------------
+       0 ms      +0.1182        4.38%    1399181           34
+      25 ms      +0.0954        3.63%    1399181           34
+      50 ms      +0.0927        3.49%    1399181           34
+     100 ms      +0.0808        3.25%    1399180           35
+     250 ms      +0.0341        2.88%    1399178           37
+     500 ms      +0.0245        2.57%    1399177           38
+    1000 ms      +0.0248        2.60%    1399175           40
+    2000 ms      +0.0232        2.45%    1399172           43
+    4000 ms      +0.0114        2.31%    1399170           45
+
+  At zero delay the rule is worth +0.1182. Half of that is gone by
+  250 ms.
+
+  --skip-model: no model was queried.
+
+Wrote results/context/decay_28days/decay_2024-01-24.json

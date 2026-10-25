@@ -253,11 +253,25 @@ stage "Real market data (README leakage audit)"
   # ROADMAP P4, Part A. This is the reference line the model arms are read
   # against, and it needs no backend, so it runs in the default data stage
   # rather than behind --with-llm.
-  mkdir -p "$RESULTS_DIR/context"
-  "$BUILD_DIR"/titans_context_cost --data "$CSV" --max-rows 300000 --skip-model \
-      --json "$RESULTS_DIR/context/decay_${DATA_DATE}.json" \
-      > /tmp/titans_decay.out 2>&1
-  check "freshness decay curve computed" test $? -eq 0
+  # Whole day, and /tmp. This stage used to pass --max-rows 300000 and write
+  # results/context/decay_${DATA_DATE}.json: a 300,000-trade prefix of a
+  # 1.36-million-trade day, committed as if it were the day, and quoted in
+  # docs/CONTEXT_COST.md against another prefix. The committed whole-day run
+  # lives under results/context/decay_28days/; this stage re-derives it and
+  # compares, which is what reproduce.sh is for. (ROADMAP Q2, P6.)
+  DECAY_JSON=/tmp/titans_decay_${DATA_DATE}.json
+  "$BUILD_DIR"/titans_context_cost --data "$CSV" --max-rows 100000000 --skip-model \
+      --json "$DECAY_JSON" > /tmp/titans_decay.out 2>&1
+  check "freshness decay curve computed over the whole day" test $? -eq 0
+  python3 - "$DECAY_JSON" "$RESULTS_DIR/context/decay_28days/decay_${DATA_DATE}.json" <<'PY'
+import json, sys
+new, old = (json.load(open(p)) for p in sys.argv[1:3])
+a = [(p["delay_ms"], round(p["informedness"], 6)) for p in new["decay"]]
+b = [(p["delay_ms"], round(p["informedness"], 6)) for p in old["decay"]]
+assert a == b, f"re-derived curve differs from the committed artifact:\n  now {a}\n  was {b}"
+print(f"  {len(a)} delay points identical to the committed whole-day artifact")
+PY
+  check "re-derived decay curve matches results/context/decay_28days/decay_${DATA_DATE}.json" test $? -eq 0
   sed -n '/delay informedness/,/^$/p' /tmp/titans_decay.out | sed 's/^/  /'
 
   # The decay must be monotone enough to be a decay. A curve that does not
@@ -405,13 +419,26 @@ stage "Walk-forward (README: out-of-sample policy evaluation)"
   grep -cE 'sha256 verified|already present' /tmp/titans_wf_fetch.out \
       | sed 's/^/  days available: /'
 
-  mkdir -p "$RESULTS_DIR/walkforward"
-  WF_JSON="$RESULTS_DIR/walkforward/${SYMBOL}_$(echo "$WF_RANGE" | tr ':' '_').json"
+  # /tmp, not results/: the committed 28-day artifact is what the README and
+  # docs/SELECTION.md quote, and this stage must re-derive and compare, not
+  # replace. (ROADMAP Q2.)
+  WF_COMMITTED="$RESULTS_DIR/walkforward/${SYMBOL}_$(echo "$WF_RANGE" | tr ':' '_').json"
+  WF_JSON="/tmp/titans_wf_${SYMBOL}_$(echo "$WF_RANGE" | tr ':' '_').json"
   # shellcheck disable=SC2086
   "$BUILD_DIR"/titans_walkforward data/raw/${SYMBOL}-aggTrades-*.csv \
       --json "$WF_JSON" > /tmp/titans_wf.out 2>&1
   WF_EXIT=$?
   check "walk-forward ran without a protocol violation" test $WF_EXIT -eq 0
+  python3 - "$WF_JSON" "$WF_COMMITTED" <<'PY'
+import json, sys
+new, old = (json.load(open(p)) for p in sys.argv[1:3])
+for k in ("mean", "ci_lo", "ci_hi"):
+    a, b = new["out_of_sample"][k], old["out_of_sample"][k]
+    assert abs(a - b) < 5e-5, f"out_of_sample.{k}: re-derived {a}, committed {b}"
+assert len(new["folds"]) == len(old["folds"]), (len(new["folds"]), len(old["folds"]))
+print(f"  out-of-sample {new['out_of_sample']['mean']:+.4f} [{new['out_of_sample']['ci_lo']:+.4f}, {new['out_of_sample']['ci_hi']:+.4f}] matches the committed artifact")
+PY
+  check "re-derived walk-forward matches the committed artifact" test $? -eq 0
   sed -n '/LABEL AUDIT/,$p' /tmp/titans_wf.out | sed 's/^/  /'
   echo
   echo "  NOTE: the out-of-sample number here is measured WITHOUT advisory"

@@ -1,0 +1,27 @@
+FRESHNESS DECAY OVER 28 DAYS (ROADMAP P6)
+  28 whole days, 35,865,255 trades; label 2 bps / 1000 ms
+  flow rule scored at each delivery delay; a day is one observation
+
+  value kept at delay  mean      95% CI             median   days < 1/2
+  ------------------------------------------------------------------
+      100 ms            51.9%   [ 47.4%,  56.4%]    54.8%   12 / 28
+      250 ms            30.5%   [ 26.8%,  34.3%]    28.7%   28 / 28
+      500 ms            23.1%   [ 18.7%,  27.3%]    22.2%   28 / 28
+     1000 ms            21.2%   [ 16.8%,  25.6%]    20.5%   27 / 28
+
+  half-life, first grid delay at which informedness <= half of the 0 ms value:
+  50 ms: 2 day(s)  100 ms: 10 day(s)  250 ms: 16 day(s)
+  median 250.0 ms, maximum 250 ms; 28 of 28 days at or under 250 ms
+  the smallest model answer costs 383 ms before any context: longer than the half-life on 28 of 28 days
+
+  23 of 28 curves rise somewhere between grid points;
+  the grid is 9 delays and each point is the whole day's decisions, so a rise is
+  a property of the day, not of sampling. The headline uses 250 ms, where no day
+  is close to the line.
+
+  VERDICT: on 28 of 28 days less than half of the rule's value
+  survives a 250 ms delay; the mean kept is 30.5% [26.8%, 34.3%].
+  Earlier artifacts for 2024-01-09 and 2024-01-15 were 300,000-trade prefixes and
+  are superseded by the whole-day runs in results/context/decay_28days/.
+
+Wrote results/context/halflife_28days.json

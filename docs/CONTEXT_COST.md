@@ -7,69 +7,92 @@ opposition and neither survives being put on the same axis as the other.
 Reproduce with:
 
 ```
-# the reference curve, no model needed
+# Part A: the reference curve over one whole day, no model needed
 ./build/titans_context_cost --data data/raw/BTCUSDT-aggTrades-2024-01-09.csv \
-    --max-rows 300000 --skip-model
+    --max-rows 100000000 --skip-model
 
-# the full measurement, against a live model
+# Part A over all 28 days, then the summary with a day as one observation
+for f in data/raw/BTCUSDT-aggTrades-2024-*.csv; do d=${f##*-}; d=${d%.csv}
+  ./build/titans_context_cost --data "$f" --max-rows 100000000 --skip-model \
+      --json results/context/decay_28days/decay_$d.json \
+      > results/context/decay_28days/decay_$d.txt
+done
+scripts/decay_halflife.py        # -> results/context/halflife_28days.{json,txt}
+
+# Part B: the full measurement, against a live model (one day, first 300,000 trades)
 ./build/titans_context_cost --data data/raw/BTCUSDT-aggTrades-2024-01-09.csv \
     --max-rows 300000 --model llama3.1:8b --contexts 8,32,128,512,1024 \
     --points 400 --json results/context/context_cost_llama31_8b.json
 ```
 
-Full output in
-[`results/context/context_cost_llama31_8b.txt`](../results/context/context_cost_llama31_8b.txt).
+`--max-rows` defaults to 400,000. Pass it explicitly and larger than any day, or
+the "day" is a prefix; the rest of Part A is about what that cost this document.
+
+Full Part B output in
+[`results/context/context_cost_llama31_8b.txt`](../results/context/context_cost_llama31_8b.txt);
+Part A's summary in
+[`results/context/halflife_28days.txt`](../results/context/halflife_28days.txt).
 
 
 ## Part A: what a delay costs on its own
 
 The flow heuristic needs no context at all, so scoring it at a range of delivery
 delays isolates the price of arriving late with the value of context set to
-zero. 300,000 real trades, every decision scored against whichever trade is
-current when the answer would have landed.
+zero. Every decision is scored against whichever trade is current when the
+answer would have landed. All 28 days, every trade of each day (35.9 million), a
+day as one observation; intervals are percentile bootstraps over days, 10,000
+resamples.
 
-| delay | informedness | action rate |
-|---|---|---|
-| 0 ms | +0.0759 | 4.32% |
-| 25 ms | +0.0568 | 3.55% |
-| 50 ms | +0.0416 | 3.27% |
-| 100 ms | +0.0409 | 3.02% |
-| **250 ms** | **+0.0195** | 2.57% |
-| 500 ms | +0.0140 | 2.44% |
-| 1000 ms | +0.0086 | 2.50% |
-| 4000 ms | +0.0009 | 2.36% |
+| delay | value kept, mean | 95% CI over days | days below half |
+|---|---|---|---|
+| 100 ms | 51.9% | [47.4%, 56.4%] | 12 / 28 |
+| **250 ms** | **30.5%** | **[26.8%, 34.3%]** | **28 / 28** |
+| 500 ms | 23.1% | [18.7%, 27.3%] | 28 / 28 |
+| 1000 ms | 21.2% | [16.8%, 25.6%] | 27 / 28 |
 
-**Half the value is gone by 250 ms**, against a signal horizon of 1000 ms.
-By four seconds there is nothing left to deliver.
+**Half the value is gone by 250 ms on every one of the 28 days**, against a
+signal horizon of 1000 ms. The half-life — by the tool's own convention, the
+first measured delay at which informedness is at or below half its zero-delay
+value — is 16 of 28 days at 250 ms, 10 at 100 ms and 2 at 50 ms. No day is
+slower than 250 ms, and the smallest model answer in Part B costs 383 ms.
 
-### On one day. The other committed day disagrees.
+The curves are not monotone: 23 of 28 rise somewhere between grid points. Each
+point is the whole day's decisions, so a rise is a property of that day's tape,
+not of sampling. The headline is read at 250 ms, where no day is near the line.
 
-*Added 2026-09-16.* That table is 2024-01-09. `scripts/reproduce.sh` computes the
-same curve with the same settings (2 bps, 1000 ms horizon, 300,000 trades) on
-2024-01-15, and commits it to `results/context/decay_2024-01-15.json`. The two
-were never read side by side:
+Per-day runs and transcripts are in `results/context/decay_28days/`; the
+summary is `results/context/halflife_28days.json`, and `scripts/check_claims.py`
+asserts the table above against it on every push.
 
-| delay | 2024-01-09 | kept | 2024-01-15 | kept |
-|---|---|---|---|---|
-| 0 ms | +0.0759 | 100% | +0.1302 | 100% |
-| 100 ms | +0.0409 | 54% | +0.0769 | 59% |
-| **250 ms** | **+0.0195** | **26%** | **+0.0774** | **59%** |
-| 500 ms | +0.0140 | 18% | +0.0641 | 49% |
-| 1000 ms | +0.0086 | 11% | +0.0287 | 22% |
-| 4000 ms | +0.0009 | 1% | +0.0140 | 11% |
+### What this section said before 2026-10-25, and why both numbers were prefixes
 
-On 2024-01-15 more than half the value is still there at 250 ms, and the
-half-life is nearer 500 ms. The curve is also not monotone on that day: 250 ms
-scores slightly above 100 ms, and 4000 ms above 2000 ms. So the claim this
-section supports is that value decays within the signal's horizon, on both days.
-**How fast is not established**, and "half by 250 ms" is one day's number. This
-is the same generalisation from one day that `docs/SUBSET.md` records nearly
-shipping, and it is resolved the same way: over all 28 days, a day as one
-observation. That run needs no model and has not been done; see
-`docs/ROADMAP.md`, "After P5".
+The first version of this document measured one day, 2024-01-09, and wrote
+"half the value is gone by 250 ms" (26% kept). On 2026-09-16 a second committed
+curve, 2024-01-15 from `scripts/reproduce.sh`, was read beside it and kept 59% at
+250 ms with a half-life nearer 500 ms, so the claim was qualified to "one day's
+number" and a 28-day run was scheduled.
+
+Both runs were 300,000-trade prefixes. The days have 2,103,320 and 1,364,603
+trades. `titans_context_cost --max-rows` defaults to 400,000, the model run had
+passed 300,000 so that Part B's prompts would be drawn from one stretch of tape,
+and `reproduce.sh` copied the flag. The label's drift correction is the
+session's mean forward return, so on a prefix it removes the prefix's mean and
+leaves the local trend in the label — the README already said this about the
+leakage audit ("it has to run on the whole session") and showed the
+aggressor-side AUC moving from 0.6979 to 0.5012 as the audited span grew. The
+same statistic sits under this curve, and the rule had not been applied to it.
+
+Whole days replace both numbers. 2024-01-09 keeps 18% at 250 ms, not 26%;
+2024-01-15 keeps 38%, not 59%, and its half-life is 250 ms, not 500. The
+qualification of 2026-09-16 was itself drawn from a prefix, and is withdrawn.
+The two prefix artifacts, `results/context/context_cost_llama31_8b.json`
+(Part A section) and `results/context/decay_2024-01-15.json`, are kept because
+Part B's decision points were drawn from the first of them; neither is quoted
+as a decay curve any more.
 
 This is P0's finding with a number on it. P0 established that a threshold
-crossing is a moment and that a stale decision misses it; this says how fast.
+crossing is a moment and that a stale decision misses it; this says how fast,
+and now over the whole month rather than one morning of it.
 
 One implementation note that matters more than it looks. `run_policy_delivered`
 is a second evaluator for the same policy, and two evaluators that disagree by a
@@ -154,19 +177,20 @@ because of what they said, and all four runs are tabulated here rather than the
 one that reads best. That is the discipline `docs/SELECTION.md` built machinery
 for one item earlier.
 
-### The fixed cost already exceeds the half-life — on 2024-01-09
+### The fixed cost already exceeds the half-life, on every day
 
 The sharpest number here is not in the sweep. At the smallest context the model
 spends 30 ms on prefill and 383 ms on everything else — sampling, scheduling,
 the HTTP round trip. **That floor alone is more than the 250 ms it takes for
 half the signal's value to disappear**, before context has bought anything at
-all.
+all, and Part A now says so for all 28 days rather than one: the longest
+half-life on any day is 250 ms.
 
-*Qualified 2026-09-16:* on 2024-01-15 the half-life is nearer 500 ms (see Part A),
-and the same 383 ms floor would **not** exceed it. The paired result above does
-not depend on this: it scores every arm at its own measured latency on the day
-it was run. What does not carry over is the headline that the floor alone
-consumes half the signal.
+*History.* This paragraph was qualified on 2026-09-16, when a second day
+appeared to have a half-life nearer 500 ms that the floor would not exceed. That
+second number came from a 300,000-trade prefix (Part A, above), and the
+qualification is withdrawn with it. The paired result above never depended on
+it: it scores every arm at its own measured latency on the day it was run.
 
 For an 8B model on this hardware, the context-length trade-off is not a curve
 with an interior optimum to find. The optimum is at the left edge, and even
@@ -210,9 +234,11 @@ than on the answer would have credited the model for it.
 
 ## Threats to these numbers
 
-- **One model, one host, one day.** llama3.1:8b on an RTX 3090 over 300,000
-  trades of 2024-01-09. The mechanism generalises; the specific 390 ms floor is
-  this stack's.
+- **Part B is one model, one host, and a prefix of one day.** llama3.1:8b on an
+  RTX 3090, with decision points drawn from the first 300,000 trades of
+  2024-01-09. The mechanism generalises; the specific 390 ms floor is this
+  stack's. Part A, the curve the arms are read against, is 28 whole days; the
+  arms themselves have not been re-run on a whole day or on any other day.
 - **The label threshold is 2 bps, not the repository's usual 5.** At 5 bps this
   tape is 1.5% toxic, so a few hundred model calls would contain a handful of
   positives and the true-positive rate would be noise. At 2 bps it is 11%. Both
