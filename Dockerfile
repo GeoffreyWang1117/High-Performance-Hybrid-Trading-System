@@ -58,6 +58,15 @@ COPY --from=builder /build/build/titans_dataset /usr/local/bin/
 COPY --from=builder /build/build/titans_lanes /usr/local/bin/
 COPY --from=builder /build/build/titans_experiment /usr/local/bin/
 COPY --from=builder /build/build/titans_llm_experiment /usr/local/bin/
+# The P1-P5 tools. The image shipped without them for six weeks; a CI step now
+# asserts that every titans_* target in build/ is copied here.
+COPY --from=builder /build/build/titans_config_experiment /usr/local/bin/
+COPY --from=builder /build/build/titans_context_cost /usr/local/bin/
+COPY --from=builder /build/build/titans_distributed_experiment /usr/local/bin/
+COPY --from=builder /build/build/titans_regression /usr/local/bin/
+COPY --from=builder /build/build/titans_subset /usr/local/bin/
+COPY --from=builder /build/build/titans_ticktotrade /usr/local/bin/
+COPY --from=builder /build/build/titans_walkforward /usr/local/bin/
 
 # Configuration the engine actually reads. --config is fatal on a missing file,
 # so shipping the default matters.

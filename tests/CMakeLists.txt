@@ -38,8 +38,10 @@ if(GTest_FOUND)
         titans_trading
     )
 
-    include(GoogleTest)
-    gtest_discover_tests(titans_tests)
+    # Not gtest_discover_tests: the suite prints its own module list on
+    # --gtest_list_tests, and discovery turned that stdout into 234 ctest
+    # entries that each re-ran everything (about eleven minutes per ctest).
+    add_test(NAME titans_tests COMMAND titans_tests)
 
 else()
     message(STATUS "Google Test not found, building basic tests")

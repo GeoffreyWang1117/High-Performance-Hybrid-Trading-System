@@ -397,6 +397,17 @@ public:
     EventBus& bus() { return bus_; }
     TradingEventLoop& loop() { return loop_; }
 
+    /**
+     * @brief Let an external flag end run_live(), e.g. the process's signal flag.
+     *
+     * start() in Live mode calls run_live(), which loops until stop() -- and
+     * stop() could only be called by the code that start() had not returned to.
+     * So `timeout N ./build/titans_engine` caught SIGTERM, set its flag, and
+     * parked in epoll_wait forever: four such processes were found alive nine
+     * days after their timeouts (2026-09-16). The loop now also watches this.
+     */
+    void stop_when(const std::atomic<bool>* flag) { external_stop_ = flag; }
+
 private:
     void subscribe_events() {
         // Subscribe to market data events
@@ -424,7 +435,7 @@ private:
     }
 
     void run_live() {
-        while (running_) {
+        while (running_ && !(external_stop_ && external_stop_->load(std::memory_order_relaxed))) {
             loop_.run_once(100);  // 100ms timeout
 
             // Periodic stats
@@ -473,6 +484,7 @@ private:
     ShadowConfig config_;
     EventBus bus_;
     TradingEventLoop loop_;
+    const std::atomic<bool>* external_stop_ = nullptr;
     OrderBookManager books_;
 
     std::vector<ABVariant> variants_;

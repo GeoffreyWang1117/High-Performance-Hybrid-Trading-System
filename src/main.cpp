@@ -35,8 +35,9 @@ using namespace titans;
 // Global shutdown flag
 std::atomic<bool> g_shutdown{false};
 
-void signal_handler(int signal) {
-    std::cout << "\nReceived signal " << signal << ", shutting down...\n";
+void signal_handler(int) {
+    // Only the flag. iostreams are not async-signal-safe, and the engine's
+    // live loop checks this flag (ShadowEngine::stop_when) every 100 ms.
     g_shutdown = true;
 }
 
@@ -337,6 +338,7 @@ void run_shadow_mode(const Config& config) {
 
     // Create shadow engine
     ShadowEngine engine(shadow_config);
+    engine.stop_when(&g_shutdown);   // without this, SIGTERM was caught and ignored
 
     // Create event bus and risk manager
     EventBus& bus = engine.bus();
