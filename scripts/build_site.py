@@ -339,7 +339,8 @@ def _doc(w, h, title, body, p) -> str:
     style = (f"<style>text{{font-family:{FONT};font-size:12px;fill:{p['muted']};font-variant-numeric:tabular-nums}}"
              f".strong{{fill:{p['ink']};font-weight:600}}.mid{{fill:{p['ink2']}}}"
              f".grid{{stroke:{p['grid']};stroke-width:1}}.axis{{stroke:{p['axis']};stroke-width:1}}"
-             f".half{{stroke:{p['ink2']};stroke-width:1;stroke-dasharray:4 4}}</style>")
+             f".half{{stroke:{p['ink2']};stroke-width:1;stroke-dasharray:4 4}}"
+             f".halo{{paint-order:stroke;stroke:{p['surface']};stroke-width:4px;stroke-linejoin:round}}</style>")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" aria-labelledby="t">'
             f'<title id="t">{_esc(title)}</title><rect width="100%" height="100%" fill="{p["surface"]}" rx="6"/>{style}{body}</svg>\n')
 
@@ -357,7 +358,8 @@ def svg_decay(D: dict, theme: str) -> str:
     b.append(_text(W - m["r"], y(50) - 6, "half", "mid", "end"))
     b.append(f'<rect x="{m["l"]}" y="{y(K["ci_hi_pct"]):.1f}" width="{W - m["l"] - m["r"]}" height="{y(K["ci_lo_pct"]) - y(K["ci_hi_pct"]):.1f}" fill="{p["s1"]}" fill-opacity="0.12"/>')
     b.append(f'<line x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(K["mean_pct"]):.1f}" y2="{y(K["mean_pct"]):.1f}" stroke="{p["ink2"]}" stroke-width="2"/>')
-    b.append(_text(m["l"] + 6, y(K["mean_pct"]) - 7, f"mean {K['mean_pct']:.1f}%  [{K['ci_lo_pct']:.1f}%, {K['ci_hi_pct']:.1f}%] over days", "mid"))
+    # Right-anchored, above the band: the left end sat on the Jan 11-13 markers.
+    b.append(_text(W - m["r"], y(K["ci_hi_pct"]) - 7, f"mean {K['mean_pct']:.1f}%  [{K['ci_lo_pct']:.1f}%, {K['ci_hi_pct']:.1f}%] over days", "mid halo", "end"))
     b.append(f'<line class="axis" x1="{m["l"]}" x2="{W - m["r"]}" y1="{y(0):.1f}" y2="{y(0):.1f}"/>')
     for i, d in enumerate(days):
         if i % 7 == 0 or i == len(days) - 1:
@@ -389,7 +391,7 @@ def svg_lanes(L: dict, theme: str) -> str:
         b.append(f'<line x1="{mx:.1f}" x2="{mx:.1f}" y1="{cy - 16:.1f}" y2="{cy + 16:.1f}" stroke="{p["ink2"]}" stroke-width="2" stroke-linecap="round"/>')
         label = f"median {_sgn(d['median'], 4)} · {d['agreement_pct']:.1f}% of ideal actions on the right trade"
         anchor = "end" if d["median"] > 0.15 else "start"
-        b.append(_text(mx + (-8 if anchor == "end" else 8), cy - 21, label, "", anchor))
+        b.append(_text(mx + (-8 if anchor == "end" else 8), cy - 21, label, "halo", anchor))
         for j, v in enumerate(d["runs"]):
             cx, jy = x(v), cy + (j - 2) * 3
             b.append(f'<circle cx="{cx:.1f}" cy="{jy:.1f}" r="6.5" fill="{p["surface"]}"/>')
