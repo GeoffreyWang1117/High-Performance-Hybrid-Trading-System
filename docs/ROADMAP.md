@@ -571,6 +571,17 @@ was `ShadowEngine::start()` in Live mode running the event loop itself, so the
 flag the handler set was never read; `run_live` now also watches that flag, and
 `timeout 4 ./build/titans_engine` exits 124 instead of needing `-k`. Still open:
 `results/latency/*.json` records `build_flags: "unrecorded"` and `tsc_ghz: 0`.
+*Closed 2026-12-09, and it was four fields, not two:* the same file records
+`noise_floor_ns: 0` beside a clock that had measured 20 ns, and `pinned_cpu: -1`
+for a run pinned to core 2. The build flags were defined for `titans_benchmark`
+alone, so every other tool compiled the fallback; they are now defined for every
+target. `titans_ticktotrade` fills the three clock fields from the clock it
+calibrated, and `MachineFingerprint::missing()` names any field still at its
+default so the tool refuses to write a file with one. A test asserts the holes
+are reported and `reproduce.sh` checks the file the tool writes. The committed
+artifact `results/latency/ticktotrade_2024-01-15.json` still carries the four
+holes: it is the published run, and re-running it to repair its header would
+replace its numbers.
 New, found by Q1: `titans_ticktotrade` prints three end-to-end means one unit
 higher in its transcript than in its JSON (420.4/441.7/9152.1 vs
 420.3/441.5/9152.0); the docs now quote the JSON and `docs/LATENCY.md` says so.

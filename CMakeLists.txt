@@ -22,6 +22,14 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3 -DNDEBUG -march=native -flto")
 
 string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_UPPER)
 
+# Every binary records the flags it was built with, so that every results file
+# can state how its producer was compiled. This used to be defined for
+# titans_benchmark alone, and every other tool wrote "unrecorded" into its JSON
+# (ROADMAP Q3). Both variables are included: sanitizer and coverage flags arrive
+# through CMAKE_CXX_FLAGS, not through the per-configuration variable.
+string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE_UPPER}}" TITANS_BUILD_FLAGS_STR)
+add_compile_definitions(TITANS_BUILD_FLAGS="${TITANS_BUILD_FLAGS_STR}")
+
 # Options
 option(TITANS_ENABLE_CUDA "Enable CUDA support" ON)
 option(TITANS_ENABLE_TESTS "Enable unit tests" ON)
@@ -176,15 +184,24 @@ add_executable(titans_subset
 )
 target_link_libraries(titans_subset PRIVATE titans_core)
 
+# The wire (docs/HARDWARE.md H1-H2): a tape replayed as datagrams with every
+# tick and its order stamped, and the stand-in that answers each tick.
+add_executable(titans_wire_exchange
+    src/tools/wire_exchange_main.cpp
+)
+target_link_libraries(titans_wire_exchange PRIVATE titans_core)
+
+add_executable(titans_wire_echo
+    src/tools/wire_echo_main.cpp
+)
+target_link_libraries(titans_wire_echo PRIVATE titans_core)
+
 # Benchmark executable
 if(TITANS_ENABLE_BENCHMARKS)
     add_executable(titans_benchmark
         src/benchmark/benchmark_main.cpp
     )
     target_link_libraries(titans_benchmark PRIVATE titans_core titans_trading)
-    # Record the exact flags used, so every results file states how it was built.
-    target_compile_definitions(titans_benchmark PRIVATE
-        TITANS_BUILD_FLAGS="${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE_UPPER}}")
 endif()
 
 # Research experiment executables

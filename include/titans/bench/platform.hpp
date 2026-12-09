@@ -200,6 +200,27 @@ struct MachineFingerprint {
     }
 
     /**
+     * @brief Fields still at the value that means "nobody filled this in".
+     *
+     * `capture()` cannot know the clock a tool calibrated or the flags a
+     * target was compiled with unless it is told, and a field left at its
+     * default serialises as a plausible-looking `0` or `"unrecorded"`.
+     * `results/latency/ticktotrade_2024-01-15.json` was committed with all
+     * three of these holes and nothing noticed, because nothing asked.
+     *
+     * A tool that writes a fingerprint calls this first and refuses to write
+     * one with holes. `pinned_cpu == -1` is not a hole: it is the true record
+     * of a run that was not pinned.
+     */
+    std::vector<std::string> missing() const {
+        std::vector<std::string> out;
+        if (build_flags.empty() || build_flags == "unrecorded") out.push_back("build_flags");
+        if (!(tsc_ghz > 0.0)) out.push_back("tsc_ghz");
+        if (!(noise_floor_ns > 0.0)) out.push_back("noise_floor_ns");
+        return out;
+    }
+
+    /**
      * @brief Uncontrolled error sources present on this host.
      *
      * Empty means the host is properly quiesced. On a general-purpose

@@ -67,6 +67,8 @@ COPY --from=builder /build/build/titans_regression /usr/local/bin/
 COPY --from=builder /build/build/titans_subset /usr/local/bin/
 COPY --from=builder /build/build/titans_ticktotrade /usr/local/bin/
 COPY --from=builder /build/build/titans_walkforward /usr/local/bin/
+COPY --from=builder /build/build/titans_wire_echo /usr/local/bin/
+COPY --from=builder /build/build/titans_wire_exchange /usr/local/bin/
 
 # Configuration the engine actually reads. --config is fatal on a missing file,
 # so shipping the default matters.

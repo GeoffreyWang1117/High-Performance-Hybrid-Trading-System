@@ -50,6 +50,7 @@ extern bool run_change_point_tests();
 extern bool run_deflated_tests();
 extern bool run_delivered_tests();
 extern bool run_qubo_tests();
+extern bool run_wire_tests();
 
 int main(int argc, char* argv[]) {
     std::cout << R"(
@@ -85,7 +86,8 @@ int main(int argc, char* argv[]) {
         {"Change Point", run_change_point_tests},
         {"Deflated Statistics", run_deflated_tests},
         {"Delivered Scoring", run_delivered_tests},
-        {"QUBO Subset Selection", run_qubo_tests}
+        {"QUBO Subset Selection", run_qubo_tests},
+        {"Wire", run_wire_tests}
     };
 
     for (const auto& [name, test_func] : modules) {

@@ -569,13 +569,15 @@ than `ok`.
 | `titans_walkforward` | Out-of-sample policy evaluation across many days |
 | `titans_ticktotrade` | Per-stage and end-to-end latency over the real path |
 | `titans_regression` | Change-point gate over a series of benchmark runs |
+| `titans_wire_exchange` | Replay a tape as datagrams, stamp each tick and its order, account for every one; prints no latency without hardware stamps and a tap floor ([docs/HARDWARE.md](docs/HARDWARE.md)) |
+| `titans_wire_echo` | One order back per tick: the wire with nothing behind it. Not the engine |
 | `titans_context_cost` | Freshness decay, and what context length costs in age |
 | `titans_subset` | QUBO subset selection, scored against external labels |
 | `titans_experiment` | Context-strategy comparison, assumed-degradation stand-in |
 | `titans_llm_experiment` | Same comparison against a live model |
 | `titans_replay` | Replay a binary market-data log |
 | `titans_engine` | Event pipeline demo (synthetic ticks; see limitations) |
-| `titans_tests` | 20 modules including lane isolation, task design, the walk-forward protocol, the freshness contract, the latency instrument, the regression gate, the multiple-testing correction, delivery-time scoring, and the subset objective |
+| `titans_tests` | 21 modules including lane isolation, task design, the walk-forward protocol, the freshness contract, the latency instrument, the regression gate, the multiple-testing correction, delivery-time scoring, and the subset objective |
 
 `titans_engine --config config/engine.json` reads risk limits, symbols, and
 strategy parameters from the file; command-line flags override it, and an
@@ -924,8 +926,9 @@ include/titans/bench/         measurement: TSC timing, noise floor, histograms, 
 include/titans/eval/          walk-forward, bootstrap CIs, permutation tests, change points, deflation, delivery
 include/titans/context/       research framework: versioned context, contamination, LLM backends
 include/titans/opt/           subset selection as a QUBO, with exact/greedy/annealing solvers
+include/titans/wire/          tick and order datagrams, stamped sockets, pairing, and when a wire latency may be printed
 include/titans/cuda/          GPU kernels (not yet covered by the measurement rewrite)
-src/, examples/, tests/       binaries, experiment drivers, 20 test modules
+src/, examples/, tests/       binaries, experiment drivers, 21 test modules
 python/data/                  Binance archive fetch with checksum verification
 python/serving/               CPU inference shim, OpenAI-compatible, for CI and GPU-less hosts
 python/research/              figure generation, strictly from measured results

@@ -207,7 +207,7 @@ Two rules govern that code, both enforced by tests:
 | `python/data/` | Binance archive fetch with checksum verification |
 | `python/serving/` | CPU inference shim (OpenAI-compatible) for CI and GPU-less hosts |
 | `python/research/` | Figure generation, strictly from measured results |
-| `tests/` | 20 modules; lane isolation, task design, the walk-forward protocol, the freshness contract, the latency instrument and the regression gate are the load-bearing ones |
+| `tests/` | 21 modules; lane isolation, task design, the walk-forward protocol, the freshness contract, the latency instrument and the regression gate are the load-bearing ones |
 | `scripts/check_readme_table.py` | Asserts the README's latency table still matches the artifact it names |
 | `scripts/reproduce.sh` | Re-derives every number in the README, exits with the failure count |
 

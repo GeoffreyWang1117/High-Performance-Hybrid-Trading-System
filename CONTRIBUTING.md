@@ -24,7 +24,7 @@ cd High-Performance-Hybrid-Trading-System
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DTITANS_ENABLE_CUDA=OFF
 cmake --build build -j"$(nproc)"
 
-./build/tests/titans_tests     # expect: Passed: 20, Failed: 0
+./build/tests/titans_tests     # expect: Passed: 21, Failed: 0
 ./build/titans_benchmark       # must exit 0 before you trust any timing on this host
 ```
 
@@ -190,7 +190,7 @@ Two `reproduce.sh` stages still rewrite tracked files:
 ## Before you open a pull request
 
 ```bash
-./build/tests/titans_tests                          # 20 modules, 0 failures
+./build/tests/titans_tests                          # 21 modules, 0 failures
 scripts/reproduce.sh                                # 6 stages, no network
 scripts/reproduce.sh --with-data                    # 11 stages, if you touched anything evaluative
 python3 scripts/check_readme_table.py README.md results/benchmark_GW-X570-Taichi_20260830_readme.json

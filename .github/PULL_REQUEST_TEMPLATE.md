@@ -8,7 +8,7 @@
 <!-- Commands you ran and what they printed. "Tests pass" is not enough for a
      change that moves a number. -->
 
-- [ ] `./build/tests/titans_tests` — 20 modules, 0 failures (run it directly; `ctest` may run the suite 234 times)
+- [ ] `./build/tests/titans_tests` — 21 modules, 0 failures (run it directly; `ctest` may run the suite 234 times)
 - [ ] `scripts/reproduce.sh` — all stages reproduced, or the failure is explained below
 - [ ] `scripts/reproduce.sh --with-data` — if this touches anything under `lanes/`, `eval/`, `opt/`, the label, or a tool that produces a claim
 - [ ] Sanitizers — ASan/UBSan for memory changes; TSan for `lanes/`, queues or threads

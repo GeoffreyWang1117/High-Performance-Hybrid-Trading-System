@@ -10,7 +10,7 @@ codes, is `PROJECT_ENGINEERING_GUIDE.md` §15.
 Diagnose in this order. Each step invalidates everything after it.
 
 ```bash
-./build/tests/titans_tests     # 1. expect "Passed: 20, Failed: 0"
+./build/tests/titans_tests     # 1. expect "Passed: 21, Failed: 0"
 ./build/titans_benchmark       # 2. must exit 0, or no timing on this host means anything
 ```
 

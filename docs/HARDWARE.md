@@ -1,6 +1,8 @@
 # Hardware phase
 
-Opened 2026-12-09. **Nothing in this document is a measurement.** It records what
+Opened 2026-12-09. **Nothing in this document is a measurement.** The software
+that needs no card is written and is listed under
+[What exists before any card](#what-exists-before-any-card). It records what
 hardware exists, what is known about it and from whom, where the work will run,
 and the order of the work. No hardware result exists yet, and the first one will
 go in its own document with its own artifact.
@@ -244,9 +246,10 @@ nothing else; that row is the control for everything in H5.
 In order. Each says what would make it done; none is done.
 
 **H0 — Inventory and remote operations.** Replace every **[open]** above with a
-reading. Rehearse each recovery path. Close the one item ROADMAP Q3 left open —
-`results/latency/*.json` records `build_flags: "unrecorded"` and `tsc_ghz: 0` —
-before a second machine starts producing files with the same two holes. Extend
+reading. Rehearse each recovery path. The item ROADMAP Q3 left open — latency
+files recording `build_flags: "unrecorded"` and `tsc_ghz: 0` — is closed
+(2026-12-09; it was four fields), so a second machine will not produce files
+with the same holes. Extend
 the machine fingerprint with the network card: model, driver, firmware,
 timestamping capability, coalescing, ring sizes, FEC, negotiated PCIe width,
 temperature.
@@ -261,8 +264,21 @@ with nothing in between. That distribution is the tap's resolution, the wire
 equivalent of the 20 ns single-shot floor, and the existing rule applies: a cell
 below three times the floor is refused.
 *Done when* the floor is a committed artifact with p50/p99/p99.9, a test asserts
-the refusal, and a `veth` pair with software stamps exercises the same code in
-CI without claiming a number.
+the refusal, and loopback with software stamps exercises the same code in CI
+without claiming a number. (The last two are done; see below. Loopback and not a
+`veth` pair, because a `veth` pair needs root and adds nothing the assertions
+use.)
+
+Two things about the floor are **[open]** and decide how it is taken:
+
+- *Do the two ports of one card share a clock?* The plan above stamps a frame
+  leaving port 0 and arriving on port 1. If each port has its own hardware
+  clock, that difference is an offset between two clocks and not a floor.
+- If they do not, the floor has to leave and return through the same port. That
+  needs something on the far end that sends the frame back without a CPU
+  touching it — a hairpin rule offloaded to the other card's embedded switch is
+  the candidate. A software reflector would put a network stack inside the
+  floor.
 
 **H2 — A feed on the wire.** A fixed-size tick message carrying a sequence
 number; an order message echoing the sequence number that triggered it; an
@@ -324,6 +340,44 @@ Their raw stamp files are committed, every table is re-derived from them on each
 push, and the numbers join `scripts/check_claims.py`'s manifest. Each is
 labelled as re-derivable from its raw data and not re-measurable without the
 hardware.
+
+
+## What exists before any card
+
+Written and tested on the development host, 2026-12-09. None of it has run on
+the hardware, and none of it has produced a latency.
+
+| | |
+|---|---|
+| `include/titans/wire/messages.hpp` | Fixed-size tick and order datagrams. The order names the tick it answers and reports how many ticks its sender has seen. |
+| `include/titans/wire/stamped_socket.hpp` | A UDP socket that returns each datagram's departure and arrival stamp with its source. Asked for hardware stamps it cannot get, it fails; it does not fall back. |
+| `include/titans/wire/pairing.hpp` | Which order answers which tick; loss, duplicates and reordering as separate counts; and `FigureGate`, which decides whether a latency may be printed. |
+| `titans_wire_exchange` | The exchange side: open-loop replay, pairing, the generator's own lateness, the raw stamp file. Has `--hw`, `--floor-run` and `--floor`, none of which has been exercised on a card. |
+| `titans_wire_echo` | One order per tick, nothing behind it. The stand-in until H3 puts the pipeline behind a socket, and afterwards the row to compare it with. |
+| `tests/test_wire.cpp` | Fourteen cases. Six of the refusals were also checked by planting the defect and watching the named test fail. |
+| `scripts/wire_loopback_check.sh` | Both tools over `lo`: a clean run, and five planted faults each reported at its exact count. Run by CI, by the ASan job, and by `reproduce.sh`. |
+
+**What the gate refuses.** A latency from software stamps, always: on loopback
+the host's network stack is the whole path. A latency from hardware stamps
+without a floor file. A cell under three times the floor. A pair whose two
+stamps came from different clocks. Any run in which an order is stamped before
+its tick.
+
+**What the hardware path has not shown.** `SIOCSHWTSTAMP`, the raw hardware
+field of the stamp, and transmit stamps returning from a real card's error queue
+are written from the kernel's documentation and have been run only as far as
+being refused on `lo`. Expect the first session on a card to find something.
+
+**What the loopback runs did show, without a number.** The generator is the
+first thing to fail. Through a kernel socket, one `send` costs on the order of
+the gap between ticks at high replay speeds, so at the 2000× `titans_ticktotrade`
+uses the generator falls behind its own schedule and the arrival pattern
+delivered is not the one declared. The tool reports schedule lateness on every
+run and voids the run when a declared budget is exceeded. No figure is quoted
+here because the development host was heavily loaded when this was seen; the
+consequence for H2 does not depend on one: either the wire runs at a much lower
+speed than the in-memory replay, or the generator needs a path that does not
+make a system call per tick. Which, is a question for the first quiet host.
 
 
 ## Rules carried over

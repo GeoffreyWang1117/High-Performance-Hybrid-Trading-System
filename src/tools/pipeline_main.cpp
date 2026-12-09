@@ -69,6 +69,8 @@
 #include <thread>
 #include <vector>
 
+#include <sched.h>
+
 using namespace titans;
 using namespace titans::bench;
 using namespace titans::lanes;
@@ -616,7 +618,14 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "warning: could not pin to core %d\n", opts.core);
     }
     const TscClock clock;
-    const MachineFingerprint fp = MachineFingerprint::capture();
+    MachineFingerprint fp = MachineFingerprint::capture();
+    // capture() cannot know these three; the JSON this tool committed on
+    // 2024-01-15's tape recorded pinned_cpu -1 for a run pinned to core 2, and
+    // tsc_ghz 0 and noise_floor_ns 0 beside a clock that had measured both.
+    const bool pinned = opts.core >= 0 && sched_getcpu() == opts.core;
+    fp.pinned_cpu = pinned ? opts.core : -1;
+    fp.tsc_ghz = clock.tsc_hz() / 1e9;
+    fp.noise_floor_ns = clock.noise_floor_ns();
 
     std::printf("TICK-TO-TRADE\n");
     std::printf("  %s\n", clock.describe().c_str());
@@ -913,6 +922,15 @@ int main(int argc, char** argv) {
     }
 
     if (!opts.json_path.empty()) {
+        const auto holes = fp.missing();
+        if (!holes.empty()) {
+            std::fprintf(stderr, "ERROR: refusing to write %s: the machine fingerprint has no",
+                         opts.json_path.c_str());
+            for (const auto& h : holes) std::fprintf(stderr, " %s", h.c_str());
+            std::fprintf(stderr, ".\n  A latency file that does not say how it was built and "
+                                 "timed cannot be compared with another.\n");
+            return 2;
+        }
         write_json(opts.json_path, hists, jitter, fmt, fp, run,
                    probe_ns_per_tick, opts, clustered);
     }

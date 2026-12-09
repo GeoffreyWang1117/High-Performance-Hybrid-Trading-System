@@ -28,6 +28,7 @@ if(GTest_FOUND)
         test_deflated.cpp
         test_delivered.cpp
         test_qubo.cpp
+        test_wire.cpp
     )
 
     target_link_libraries(titans_tests
@@ -67,6 +68,7 @@ else()
         test_deflated.cpp
         test_delivered.cpp
         test_qubo.cpp
+        test_wire.cpp
     )
 
     target_link_libraries(titans_tests

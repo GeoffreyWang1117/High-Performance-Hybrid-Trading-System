@@ -32,9 +32,38 @@ half of the repository is unchanged and stays closed.
   planted failures — a faked `aarch64`, a truncated CSV, a baseline from another
   CPU — each of which it reported. It has not run on a second real machine.
 
+- **The wire, as far as it goes without a card** (`include/titans/wire/`,
+  `titans_wire_exchange`, `titans_wire_echo`). Tick and order datagrams with
+  sequence numbers; a socket that returns each datagram's stamp with its source
+  and fails when asked for hardware stamps it cannot get; pairing that counts
+  loss, duplicates and reordering separately and attributes loss to a direction;
+  and a gate that prints no latency from software stamps, none from hardware
+  stamps without a tap floor, and no cell under three times the floor.
+  `scripts/wire_loopback_check.sh` runs both tools over `lo` and asserts a clean
+  run plus five planted faults at their exact counts; it asserts no time, and
+  its first check is that no latency was printed. Fourteen unit cases; six
+  refusals were confirmed by planting the defect. The hardware path
+  (`SIOCSHWTSTAMP`, raw hardware stamps) has only ever been refused on `lo`.
+- **A generator lateness budget.** The first loopback runs showed the replayer
+  falling behind its own schedule at 2000×, so schedule lateness is reported on
+  every run and a declared budget voids a run that exceeds it. No figure is
+  recorded: the host was heavily loaded.
+
+### Fixed
+- **Latency files did not say how they were built or timed** (ROADMAP Q3, the
+  last open part). `results/latency/ticktotrade_2024-01-15.json` records
+  `build_flags: "unrecorded"`, `tsc_ghz: 0`, `noise_floor_ns: 0` and
+  `pinned_cpu: -1` for a run pinned to core 2 — four holes, where the roadmap
+  listed two. The flags were a compile definition on `titans_benchmark` only and
+  are now on every target; `titans_ticktotrade` fills the clock fields; and
+  `MachineFingerprint::missing()` lets a tool refuse to write a fingerprint with
+  holes. The committed artifact keeps its holes, because repairing its header
+  means replacing its numbers.
+
 ### Changed
 - `README.md` status block and `docs/ROADMAP.md`: the software is complete, a
   hardware phase is open, no hardware result exists.
+- 21 test modules, 16 tools in the Docker image.
 
 ---
 

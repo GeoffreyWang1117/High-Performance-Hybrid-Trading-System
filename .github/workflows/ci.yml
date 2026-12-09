@@ -36,6 +36,13 @@ jobs:
       - name: Run unit tests
         run: cd build && ctest --output-on-failure
 
+      - name: Wire tools over loopback count every tick and refuse every figure
+        # docs/HARDWARE.md H1-H2. No runner has the cards, so this runs the real
+        # sockets over `lo` with software stamps. It asserts counts and refusals
+        # only -- never a time -- and its first assertion is that the tools
+        # print no latency from stamps taken by the host's own stack.
+        run: scripts/wire_loopback_check.sh
+
       - name: Run experiment suite (smoke)
         # Runs in seconds; catches runtime regressions in the research
         # pipeline, not just compile breaks.
@@ -167,6 +174,14 @@ jobs:
         env:
           UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
         run: ./build-asan/tests/titans_tests
+
+      - name: Wire tools over loopback under ASan/UBSan
+        # The stamps arrive as control messages parsed by hand; this is the
+        # code in the repository most likely to read past a buffer.
+        env:
+          UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+          BUILD_DIR: build-asan
+        run: scripts/wire_loopback_check.sh
 
   benchmark-self-check:
     # The benchmark's own calibration check must pass. CI runners are noisy and
@@ -355,7 +370,7 @@ jobs:
           print("halflife_28days.json re-derives from results/context/decay_28days/")
           PY
       - name: The Docker runtime image copies every tool
-        # The image shipped seven of fourteen tools for six weeks (ROADMAP Q3).
+        # The image shipped seven of fourteen tools for six weeks; sixteen now (ROADMAP Q3).
         run: |
           built=$(grep -rhoE 'add_executable\((titans_[a-z_]+)' CMakeLists.txt src/ | sed 's/.*(//' | grep -v '^titans_tests$' | sort -u)
           copied=$(grep -oE '/build/build/titans_[a-z_]+ ' Dockerfile | sed 's|.*/||; s/ $//' | sort -u)

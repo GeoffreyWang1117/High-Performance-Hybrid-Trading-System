@@ -154,7 +154,7 @@ Concretely:
   roadmap content is an "Explicitly not doing" list. `[DOC]`
 - 34 commits, first 2025-12-16, most recent 2026-09-08. The last nine commits
   (2026-09-06 → 2026-09-08) are the roadmap items P0–P5. `[GIT]`
-- The test suite passes: 20 modules, 0 failures. `[RUN]`
+- The test suite passes: 21 modules, 0 failures. `[RUN]`
 - `scripts/reproduce.sh --with-data` reports "All 11 stages reproduced" per the
   prior session; not re-run in full during this audit. `[DOC]`
 - **There is no live-market path.** `websocket_client.hpp` speaks plain TCP
@@ -723,7 +723,7 @@ and `test_interleaved_modes_are_not_gated` pin both directions.
 ## 5. Repository map
 
 45 `.hpp` headers plus 3 `.cuh` (~19,400 lines total), 31 `.cpp`/`.cu` under
-`src/`, 4 under `examples/`, 20 test modules, 8 Python files (~2,070 lines).
+`src/`, 4 under `examples/`, 21 test modules, 8 Python files (~2,070 lines).
 `[RUN]`
 
 ### 5.1 `include/titans/lanes/` — the boundary. **ACTIVE, load-bearing.**
@@ -863,7 +863,7 @@ Every header under `include/titans/` is compiled standalone by CI's
 | `dataset_main.cpp` | 265 | `titans_dataset` | data audit |
 | `replay_main.cpp` | 169 | `titans_replay` | legacy |
 
-### 5.11 `tests/` — 20 modules
+### 5.11 `tests/` — 21 modules
 
 Covered: SPSC queue, memory pool, event bus, order book, versioned entity,
 contamination, JSON, **lane isolation**, **task design**, statistics, Binance
@@ -1628,7 +1628,7 @@ Expected tail:
 
 ```text
 === Test Summary ===
-Passed: 20
+Passed: 21
 Failed: 0
 ```
 
@@ -1745,7 +1745,7 @@ docstring.
 ### Step 6 — Smoke test
 
 ```bash
-./build/tests/titans_tests           # expect Passed: 20, Failed: 0
+./build/tests/titans_tests           # expect Passed: 21, Failed: 0
 ./build/titans_benchmark             # expect a passing self-check
 ```
 
@@ -1852,7 +1852,7 @@ contamination results it expects. `[RUN]` `[UNKNOWN]`
 
 | Check | Command | Expected |
 |---|---|---|
-| Tests | `./build/tests/titans_tests` | `Passed: 20, Failed: 0` |
+| Tests | `./build/tests/titans_tests` | `Passed: 21, Failed: 0` |
 | Harness calibration | `./build/titans_benchmark` | exit 0, `[confirmed]` twice |
 | Label audit | `./build/titans_dataset <full day csv>` | exit 0, two `[pass]` lines |
 | Lane contract | `titans_lanes --advisory decision` | **exit 5** |
@@ -3269,7 +3269,7 @@ walk-forward transcript even names a different output filename
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DTITANS_ENABLE_CUDA=OFF
 cmake --build build -j"$(nproc)"
-./build/tests/titans_tests      # 20 modules
+./build/tests/titans_tests      # 21 modules
 ./build/titans_benchmark        # read SECTION 0 carefully
 ```
 

@@ -72,7 +72,7 @@ cmake --build "$BUILD_DIR" -j"$(nproc)" >/dev/null || {
 echo "  built $(ls "$BUILD_DIR"/titans_* 2>/dev/null | wc -l) executables"
 
 # ---------------------------------------------------------------------------
-stage "Unit tests (README: 20 modules)"
+stage "Unit tests (README: 21 modules)"
 # ---------------------------------------------------------------------------
 "$BUILD_DIR"/tests/titans_tests > /tmp/titans_tests.out 2>&1
 TEST_EXIT=$?
@@ -351,11 +351,37 @@ PY
   grep -q "under floor" /tmp/titans_t2t.out
   check "a stage below the timing floor is refused, not printed" test $? -eq 0
 
+  # ROADMAP Q3: the committed artifact from this tool recorded
+  # build_flags "unrecorded", tsc_ghz 0, noise_floor_ns 0 and pinned_cpu -1 for
+  # a pinned run. The tool now refuses to write a fingerprint with those holes;
+  # this checks the file it did write.
+  python3 - /tmp/titans_t2t.json <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))["machine"]
+ok = m["build_flags"] not in ("", "unrecorded") and m["tsc_ghz"] > 0 and m["noise_floor_ns"] > 0
+print(f"  build_flags '{m['build_flags']}', tsc {m['tsc_ghz']:.3f} GHz, "
+      f"floor {m['noise_floor_ns']:.1f} ns, pinned_cpu {m['pinned_cpu']}")
+sys.exit(0 if ok else 1)
+PY
+  check "the latency file says how it was built and timed" test $? -eq 0
+
   # The tail has to clear the host-jitter control, or the run measured the
   # machine and the response figures mean nothing.
   grep -q "below the host floor" /tmp/titans_t2t.out
   check "the response tail clears the host-jitter control" test $? -ne 0
 fi
+
+# ---------------------------------------------------------------------------
+stage "The wire over loopback (docs/HARDWARE.md: counts and refusals, no figure)"
+# ---------------------------------------------------------------------------
+# No hardware is needed and no latency can come out: software stamps on `lo`
+# are taken by this host's stack, and the tools refuse to print one from them.
+# What is checked is that every tick is accounted for and every planted fault
+# is reported at its exact count.
+scripts/wire_loopback_check.sh > /tmp/titans_wire.out 2>&1
+WIRE_EXIT=$?
+grep -E '^[0-9]+\. |FAIL' /tmp/titans_wire.out | sed 's/^/  /'
+check "wire tools account for every tick and refuse every figure" test $WIRE_EXIT -eq 0
 
 # ---------------------------------------------------------------------------
 stage "Benchmark regression gate (README: change points over a series)"
