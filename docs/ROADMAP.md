@@ -495,6 +495,11 @@ tautology its own reviewers flagged.
 
 ## After P5 — what to do next, and in what order
 
+**Status, 2026-12-09: a hardware phase is open — see [HARDWARE.md](HARDWARE.md).
+It has measured nothing yet. P7–P11 below are unchanged and still not scheduled;
+the hardware work is ordered separately as H0–H7 because it answers different
+questions on different machines.**
+
 **Status, 2026-10-25: Tier 0 is done (Q0 on 2026-09-17, Q1–Q3 on 2026-10-25) and
 P6 is done. P7–P11 are not scheduled. The repository is complete as an
 engineering exemplar — see the status block at the top of `README.md` — and
@@ -648,6 +653,10 @@ answered from CI. This is a storage decision, not a statistics one.
   This system has no live feed and replays from disk, so there is no wire to
   bypass. It would add a large dependency and improve a number that does not
   exist here. Revisit only if TLS and a live feed land.
+  *2026-12-09:* the premise has changed. Two network cards and a cable are a
+  wire, though not a live feed and not TLS. This entry stays until
+  [HARDWARE.md](HARDWARE.md) H4 replaces the quoted 20–45 µs with a measured
+  figure from that wire, and is then rewritten as a result.
 - **NUMA pinning across sockets.** The host is single-socket. Pinning is already
   done and the fingerprint already records what was not controlled.
 - **Quantum backends.** The source paper reports them as a compatibility check

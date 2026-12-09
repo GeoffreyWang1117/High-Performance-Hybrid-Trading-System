@@ -17,13 +17,19 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j$(nproc)
 scripts/reproduce.sh          # re-derives every number below, exits with the failure count
 ```
 
-**Status, 2026-10-25: complete as an engineering exemplar.** The six measurement
-questions on the roadmap are answered, the one-day claims have been re-measured
-over 28 days, CI is green, and every headline number in this file and in `docs/`
-is checked against the artifact it quotes on every push
-(`scripts/check_claims.py`). The open questions that remain — prefix caching,
-the bimodal hardware, a consumer that is not a sum — are listed in
-[docs/ROADMAP.md](docs/ROADMAP.md) and are not scheduled. The measured page:
+**Status, 2026-12-09: the software is complete; a hardware phase is open and has
+measured nothing yet.** As of 2026-10-25 the six measurement questions on the
+roadmap are answered, the one-day claims have been re-measured over 28 days, CI
+is green, and every headline number in this file and in `docs/` is checked
+against the artifact it quotes on every push (`scripts/check_claims.py`). That
+remains true and none of it is being reopened. What changed is a premise: the
+roadmap declined kernel bypass because "there is no wire to bypass", and two
+network cards — an Innova-2 and a BlueField-2 — now make one.
+[docs/HARDWARE.md](docs/HARDWARE.md) records what is known about them, what is
+not, and the order of the work. Every number below is from one host, a Ryzen 9
+5950X, and no hardware result exists. The software questions that remain —
+prefix caching, the bimodal hardware, a consumer that is not a sum — are listed
+in [docs/ROADMAP.md](docs/ROADMAP.md) and are not scheduled. The measured page:
 **[geoffreywang1117.github.io/High-Performance-Hybrid-Trading-System](https://geoffreywang1117.github.io/High-Performance-Hybrid-Trading-System/)**,
 generated from `results/` with no number typed in.
 
@@ -32,6 +38,7 @@ generated from `results/` with no number typed in.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The fast/slow boundary and why each mechanism is shaped the way it is |
 | [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | What here is genuinely unusual, and what is a re-implementation |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is next, in priority order, and what industry practice each item comes from |
+| [docs/HARDWARE.md](docs/HARDWARE.md) | The hardware phase: two cards, what is known and unknown about them, moving to another host, and the order of the work |
 | [docs/FRESHNESS.md](docs/FRESHNESS.md) | Advisory age as a contract: why expiry was the wrong knob |
 | [docs/LATENCY.md](docs/LATENCY.md) | Tick to trade, per stage, and where the coordinated-omission correction fails |
 | [docs/REGRESSION.md](docs/REGRESSION.md) | Catching a slowdown across commits, and the bimodal hardware underneath |

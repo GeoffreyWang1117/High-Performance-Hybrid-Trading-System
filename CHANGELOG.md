@@ -9,6 +9,35 @@ from. Where a change found that something did not work, that is recorded too.
 
 ---
 
+## 2026-12-09 — A hardware phase opens; nothing measured
+
+Two network cards were bought for this project, an Innova-2 Flex (25GbE) and a
+BlueField-2 (25GbE, AECOT). `docs/ROADMAP.md` had declined kernel bypass because
+"there is no wire to bypass"; a cable between two cards is one. The software
+half of the repository is unchanged and stays closed.
+
+### Added
+- **`docs/HARDWARE.md`.** Inventory with every statement marked as the owner's
+  word, the vendor's documentation, or unknown — none is a reading from a
+  device, because no device has been powered on. Records two things that shape
+  the plan: the vendor's page says the Innova-2's FPGA has no direct access to
+  the network ports, so it is a look-aside accelerator and not a bump in the
+  wire; and the AECOT suffix is the Secure Boot variant. Phases H0–H7 with a
+  done-condition each, and the prediction for H3 written before any run.
+- **`scripts/bootstrap_host.sh`.** Preflight for a host the repository has not
+  run on: platform (x86-64, invariant TSC, `tsc` clocksource), toolchain, build,
+  tests, benchmark self-calibration, data row counts against manifests, and
+  whether the committed regression baseline belongs to this CPU. Exits with the
+  failure count. Checked on the one host available (0 failures) and on three
+  planted failures — a faked `aarch64`, a truncated CSV, a baseline from another
+  CPU — each of which it reported. It has not run on a second real machine.
+
+### Changed
+- `README.md` status block and `docs/ROADMAP.md`: the software is complete, a
+  hardware phase is open, no hardware result exists.
+
+---
+
 ## 2026-10-25 — Complete as an engineering exemplar; two "days" were prefixes
 
 The repository was declared finished as an engineering exemplar: the six roadmap
